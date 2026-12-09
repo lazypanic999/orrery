@@ -37,6 +37,7 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 .panel{position:fixed;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px}
 #uni{top:16px;left:16px;width:290px;max-height:calc(100% - 32px);display:flex;flex-direction:column;padding:18px}
 #uni h1{font-size:32px}
+#lang{position:absolute;top:20px;right:18px;font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px;cursor:pointer}#lang option{background:#11131f;color:var(--ink)}
 #uni .sub{color:var(--mute);margin:6px 0 14px;font-size:14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
@@ -66,7 +67,7 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 .tools .chip{flex:1}
 </style>
 <aside class="panel" id="uni" aria-label="Evren">
-  <h1>Orrery</h1>
+  <h1>Orrery</h1><select id="lang" aria-label="Dil"></select>
   <p class="sub">Şu an üzerinde çalıştığın projeler</p>
   <div class="chips" data-g="w" role="group" aria-label="Zaman aralığı">
     <button class="chip" data-w="3" aria-pressed="false">3 gün</button>
@@ -160,11 +161,188 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 import {createFX} from './fx.js';
 {
 const CL='#ff9a62',CX='#6fb8ff',SUN='#ffc76b';
+// ---- languages: Turkish source text is the key; [en, de, es, fr]
+const LANGS={tr:'Türkçe',en:'English',de:'Deutsch',es:'Español',fr:'Français'},LOCS={tr:'tr-TR',en:'en-GB',de:'de-DE',es:'es-ES',fr:'fr-FR'};
+const LANG=(()=>{try{const s=localStorage.getItem('orrery-lang');if(s&&LANGS[s])return s}catch(e){}const n=(navigator.language||'en').slice(0,2).toLowerCase();return LANGS[n]?n:'en'})(),LOC=LOCS[LANG];
+document.documentElement.lang=LANG;
+const DICT={
+'Şu an üzerinde çalıştığın projeler':["Projects you're working on right now","Projekte, an denen du gerade arbeitest","Proyectos en los que trabajas ahora","Les projets sur lesquels tu travailles en ce moment"],
+'Zaman aralığı':['Time range','Zeitraum','Periodo','Période'],
+'3 gün':['3 days','3 Tage','3 días','3 jours'],'7 gün':['7 days','7 Tage','7 días','7 jours'],'14 gün':['14 days','14 Tage','14 días','14 jours'],
+'Tümü':['All','Alle','Todo','Tout'],
+'Ajan filtresi':['Agent filter','Agentenfilter','Filtro de agentes',"Filtre d'agents"],
+'Proje ara':['Search projects','Projekte suchen','Buscar proyectos','Rechercher des projets'],
+'Proje ara  ( / )':['Search projects  ( / )','Projekte suchen  ( / )','Buscar proyectos  ( / )','Rechercher  ( / )'],
+'Gezegenleri seç':['Choose planets','Planeten wählen','Elegir planetas','Choisir les planètes'],
+'Seçimi bitir':['Done','Fertig','Listo','Terminé'],
+'Genel görünüm':['Overview','Übersicht','Vista general',"Vue d'ensemble"],
+'Uyduları durdur':['Pause flow','Fluss anhalten','Pausar flujo','Mettre en pause'],
+'Akışı durdur':['Pause flow','Fluss anhalten','Pausar flujo','Mettre en pause'],
+'Akışı başlat':['Resume flow','Fluss fortsetzen','Reanudar flujo','Reprendre'],
+'Gezegen yerlerini sıfırla':['Reset planet positions','Planetenpositionen zurücksetzen','Restablecer posiciones','Réinitialiser les positions'],
+'Sen':['You','Du','Tú','Toi'],'SEN':['YOU','DU','TÚ','TOI'],
+'Akış sadece şu an çalışan projelere akar. Gezegenin etrafında dönen parçacıklar o projede harcanan tokenler: turuncu Claude, mavi Codex. Gezegenleri sürükleyebilirsin.':[
+ 'Light only flows to projects an agent is working on right now. Particles orbiting a planet are the tokens spent on it: orange Claude, blue Codex. You can drag planets around.',
+ 'Licht fließt nur zu Projekten, an denen gerade ein Agent arbeitet. Die Teilchen um einen Planeten sind die dort verbrauchten Tokens: orange Claude, blau Codex. Planeten lassen sich verschieben.',
+ 'La luz solo fluye hacia los proyectos en los que un agente trabaja ahora. Las partículas que orbitan un planeta son los tokens gastados en él: naranja Claude, azul Codex. Puedes arrastrar los planetas.',
+ "La lumière ne va qu'aux projets sur lesquels un agent travaille en ce moment. Les particules autour d'une planète sont les tokens dépensés : orange Claude, bleu Codex. Tu peux déplacer les planètes."],
+'Bağlanıyor…':['Connecting…','Verbinde…','Conectando…','Connexion…'],
+'Evren':['Universe','Universum','Universo','Univers'],
+'Evren yükleniyor…':['Loading the universe…','Universum wird geladen…','Cargando el universo…',"Chargement de l'univers…"],
+'Haftalık rapor':['Weekly report','Wochenbericht','Informe semanal','Rapport hebdomadaire'],
+'Son olaylar':['Recent events','Letzte Ereignisse','Eventos recientes','Événements récents'],
+'Olaylar bekleniyor…':['Waiting for events…','Warte auf Ereignisse…','Esperando eventos…',"En attente d'événements…"],
+'Günün tekrarı':['Day replay','Tageswiederholung','Repetición del día','Rejouer la journée'],
+'Son 24 saati yeniden oynat':['Replay the last 24 hours','Die letzten 24 Stunden abspielen','Repetir las últimas 24 horas','Rejouer les dernières 24 heures'],
+'Tekrar':['Replay','Replay','Repetir','Rejouer'],'Canlı':['Live','Live','En vivo','En direct'],
+'Son 7 günün raporu':['Report for the last 7 days','Bericht der letzten 7 Tage','Informe de los últimos 7 días','Rapport des 7 derniers jours'],
+'Rapor':['Report','Bericht','Informe','Rapport'],
+'Masaüstü bildirimi':['Desktop notifications','Desktop-Benachrichtigungen','Notificaciones de escritorio','Notifications du bureau'],
+'Bildirim':['Notify','Benachrichtigen','Avisos','Alertes'],
+'Yüksek kalite':['High quality','Hohe Qualität','Alta calidad','Haute qualité'],
+'Hafif mod':['Light mode','Leichter Modus','Modo ligero','Mode léger'],
+'Dil':['Language','Sprache','Idioma','Langue'],
+'şu an':['now','jetzt','ahora',"à l'instant"],
+'{n} dk önce':['{n} min ago','vor {n} Min.','hace {n} min','il y a {n} min'],
+'{n} sa önce':['{n} h ago','vor {n} Std.','hace {n} h','il y a {n} h'],
+'{n} gün önce':['{n} d ago','vor {n} T.','hace {n} d','il y a {n} j'],
+'Bu tarayıcıda WebGL açılamadı.':['WebGL could not start in this browser.','WebGL konnte in diesem Browser nicht starten.','WebGL no pudo iniciarse en este navegador.',"WebGL n'a pas pu démarrer dans ce navigateur."],
+'Hepsini seç':['Select all','Alle wählen','Seleccionar todo','Tout sélectionner'],'Hiçbirini':['None','Keine','Ninguno','Aucun'],
+'Haritada {a} / {b} proje seçili. Zaman filtresi ayrıca uygulanır.':['{a} / {b} projects shown on the map. The time filter still applies.','{a} / {b} Projekte auf der Karte. Der Zeitfilter gilt zusätzlich.','{a} / {b} proyectos en el mapa. El filtro de tiempo también se aplica.','{a} / {b} projets sur la carte. Le filtre de temps s’applique aussi.'],
+'Haritadan gizle':['Hide from map','Von der Karte ausblenden','Ocultar del mapa','Masquer de la carte'],
+'{name} gizle':['Hide {name}','{name} ausblenden','Ocultar {name}','Masquer {name}'],
+'gizle':['hide','ausblenden','ocultar','masquer'],
+'cevap bekliyor':['waiting for you','wartet auf dich','te espera',"t'attend"],
+'takıldı?':['stuck?','hängt?','¿atascado?','bloqué ?'],
+'Gizli projeler ({n})':['Hidden projects ({n})','Ausgeblendete Projekte ({n})','Proyectos ocultos ({n})','Projets masqués ({n})'],
+'kapat':['hide','zuklappen','cerrar','fermer'],'göster':['show','zeigen','mostrar','afficher'],
+'haritaya ekle':['add to map','zur Karte','añadir al mapa','ajouter à la carte'],
+'Hepsini göster':['Show all','Alle zeigen','Mostrar todos','Tout afficher'],
+'Asteroit kuşağı':['Asteroid belt','Asteroidengürtel','Cinturón de asteroides',"Ceinture d'astéroïdes"],
+'{n} oturum':['{n} sessions','{n} Sitzungen','{n} sesiones','{n} sessions'],
+'Bütün projeler: {a} Claude sohbeti, {b} Codex oturumu.':['All projects: {a} Claude chats, {b} Codex sessions.','Alle Projekte: {a} Claude-Chats, {b} Codex-Sitzungen.','Todos los proyectos: {a} chats de Claude, {b} sesiones de Codex.','Tous les projets : {a} discussions Claude, {b} sessions Codex.'],
+'Son {w} günde üzerinde çalıştığın {n} proje.':['{n} projects you worked on in the last {w} days.','{n} Projekte, an denen du in den letzten {w} Tagen gearbeitet hast.','{n} proyectos en los que trabajaste en los últimos {w} días.','{n} projets sur lesquels tu as travaillé ces {w} derniers jours.'],
+'Canlı · {t} güncellendi':['Live · updated {t}','Live · aktualisiert {t}','En vivo · actualizado {t}','En direct · mis à jour {t}'],
+'Kapat':['Close','Schließen','Cerrar','Fermer'],
+'Bir projeye bağlanmayan {n} oturum: tek seferlik görevler, sorular, kurulumlar':['{n} sessions not tied to a project: one-off tasks, questions, setups','{n} Sitzungen ohne Projekt: einmalige Aufgaben, Fragen, Einrichtungen','{n} sesiones sin proyecto: tareas sueltas, preguntas, configuraciones','{n} sessions sans projet : tâches ponctuelles, questions, installations'],
+'{n} dosya':['{n} files','{n} Dateien','{n} archivos','{n} fichiers'],
+'Klasörü aç':['Open folder','Ordner öffnen','Abrir carpeta','Ouvrir le dossier'],
+"VS Code'da aç":['Open in VS Code','In VS Code öffnen','Abrir en VS Code','Ouvrir dans VS Code'],
+'{who} cevabını bekliyor':['{who} is waiting for your answer','{who} wartet auf deine Antwort','{who} espera tu respuesta','{who} attend ta réponse'],
+'Takılmış olabilir':['May be stuck','Hängt vielleicht','Puede estar atascado','Peut-être bloqué'],
+'Codex oturumu':['Codex sessions','Codex-Sitzungen','Sesiones de Codex','Sessions Codex'],
+'Bugün token':['Tokens today','Tokens heute','Tokens hoy',"Tokens aujourd'hui"],
+'Son aktivite':['Last activity','Letzte Aktivität','Última actividad','Dernière activité'],
+'Şu an çalışan ajanlar':['Agents working now','Gerade aktive Agenten','Agentes trabajando ahora','Agents en cours'],
+'Şu an bu gezegende çalışan ajan yok.':['No agent is working on this planet right now.','Gerade arbeitet kein Agent auf diesem Planeten.','Ningún agente trabaja ahora en este planeta.',"Aucun agent ne travaille sur cette planète en ce moment."],
+'Dal:':['Branch:','Branch:','Rama:','Branche :'],
+'{n} commitlenmemiş değişiklik':['{n} uncommitted changes','{n} nicht committete Änderungen','{n} cambios sin confirmar','{n} modifications non commitées'],
+'Çalışma alanı temiz':['Working tree clean','Arbeitsverzeichnis sauber','Árbol de trabajo limpio','Arbre de travail propre'],
+'{n} commit gönderilmedi':['{n} commits not pushed','{n} Commits nicht gepusht','{n} commits sin subir','{n} commits non poussés'],
+'{n} commit geride':['{n} commits behind','{n} Commits zurück','{n} commits por detrás','{n} commits en retard'],
+'Son commit {t}:':['Last commit {t}:','Letzter Commit {t}:','Último commit {t}:','Dernier commit {t} :'],
+'Son CI:':['Last CI:','Letzte CI:','Último CI:','Dernière CI :'],
+'taslak':['draft','Entwurf','borrador','brouillon'],
+'geçti':['passed','bestanden','pasó','réussi'],'kırıldı':['failed','fehlgeschlagen','falló','échoué'],'sürüyor':['running','läuft','en curso','en cours'],
+'Açık PR yok':['No open PRs','Keine offenen PRs','Sin PR abiertos','Aucune PR ouverte'],
+"Codex'e görev ver":['Give Codex a task','Codex eine Aufgabe geben','Dar una tarea a Codex','Confier une tâche à Codex'],
+'Bu projede Codex ne yapsın?':['What should Codex do in this project?','Was soll Codex in diesem Projekt tun?','¿Qué debe hacer Codex en este proyecto?','Que doit faire Codex dans ce projet ?'],
+"Codex'e gönder":['Send to Codex','An Codex senden','Enviar a Codex','Envoyer à Codex'],
+'Alt ajanlar':['Sub-agents','Unteragenten','Subagentes','Sous-agents'],
+'{n} çalışıyor':['{n} working','{n} aktiv','{n} trabajando','{n} actifs'],
+'şu an çalışıyor':['working now','arbeitet gerade','trabajando ahora','en cours'],
+'{n} tur':['{n} turns','{n} Runden','{n} turnos','{n} tours'],
+'Son değişen dosyalar':['Recently changed files','Zuletzt geänderte Dateien','Archivos cambiados recientemente','Fichiers modifiés récemment'],
+'Turuncu: Codex dışında yapılan değişiklik (Claude ya da sen). Mavi: Codex.':['Orange: changes made outside Codex (Claude or you). Blue: Codex.','Orange: Änderungen außerhalb von Codex (Claude oder du). Blau: Codex.','Naranja: cambios hechos fuera de Codex (Claude o tú). Azul: Codex.','Orange : modifications faites hors de Codex (Claude ou toi). Bleu : Codex.'],
+'Oturumlar · {n} dosya düzenlemesi':['Sessions · {n} file edits','Sitzungen · {n} Dateiänderungen','Sesiones · {n} ediciones de archivos','Sessions · {n} modifications de fichiers'],
+'Oturum kimliğini kopyala':['Copy session ID','Sitzungs-ID kopieren','Copiar ID de sesión',"Copier l'ID de session"],
+'Modüller · en çok düzenlenen klasörler':['Modules · most edited folders','Module · meistbearbeitete Ordner','Módulos · carpetas más editadas','Modules · dossiers les plus modifiés'],
+'{n} düzenleme':['{n} edits','{n} Änderungen','{n} ediciones','{n} modifications'],
+'Bu projede dosya düzenlemesi kaydı yok. claude.ai sohbetleri dosya bilgisi vermiyor.':['No file edits recorded for this project. claude.ai chats carry no file information.','Für dieses Projekt sind keine Dateiänderungen erfasst. claude.ai-Chats enthalten keine Dateiinfos.','No hay ediciones registradas en este proyecto. Los chats de claude.ai no incluyen archivos.',"Aucune modification enregistrée pour ce projet. Les discussions claude.ai n'indiquent pas les fichiers."],
+'Zaman çizelgesi':['Timeline','Zeitleiste','Cronología','Chronologie'],
+'{a} proje · {b} ajan çalışıyor':['{a} projects · {b} agents working','{a} Projekte · {b} Agenten aktiv','{a} proyectos · {b} agentes trabajando','{a} projets · {b} agents actifs'],
+'sakin':['quiet','ruhig','tranquilo','calme'],
+'● Cevabını bekliyor':['● Waiting for you','● Wartet auf dich','● Te espera',"● T'attend"],
+'● Takılmış olabilir':['● May be stuck','● Hängt vielleicht','● Puede estar atascado','● Peut-être bloqué'],
+'{who} çalışıyor':['{who} working','{who} arbeitet','{who} trabajando','{who} travaille'],
+'{n} alt ajan':['{n} sub-agents','{n} Unteragenten','{n} subagentes','{n} sous-agents'],
+'{n} tanesi çalışıyor':['{n} working','{n} aktiv','{n} trabajando','{n} actifs'],
+'Asteroit kuşağı · {n} tek seferlik oturum':['Asteroid belt · {n} one-off sessions','Asteroidengürtel · {n} Einzelsitzungen','Cinturón de asteroides · {n} sesiones sueltas',"Ceinture d'astéroïdes · {n} sessions ponctuelles"],
+'yeni istek':['new request','neue Anfrage','nueva petición','nouvelle demande'],
+'görevi bitirdi':['finished the task','Aufgabe erledigt','terminó la tarea','tâche terminée'],
+'durduruldu':['stopped','gestoppt','detenido','arrêté'],
+'dosya değişti':['file changed','Datei geändert','archivo cambiado','fichier modifié'],
+'soru sordu':['asked a question','hat eine Frage','hizo una pregunta','a posé une question'],
+'çalışmaya başladı: {t}':['started: {t}','hat begonnen: {t}','empezó: {t}','a commencé : {t}'],
+'bitti: {t}':['done: {t}','fertig: {t}','terminado: {t}','terminé : {t}'],
+'işini bitirdi':['finished its work','ist fertig','terminó su trabajo','a terminé'],
+'{name}: cevabını bekliyor':['{name}: waiting for your answer','{name}: wartet auf deine Antwort','{name}: espera tu respuesta','{name} : attend ta réponse'],
+'{name}: takılmış olabilir':['{name}: may be stuck','{name}: hängt vielleicht','{name}: puede estar atascado','{name} : peut-être bloqué'],
+'Son 24 saat':['Last 24 hours','Letzte 24 Stunden','Últimas 24 horas','Dernières 24 heures'],
+' · bugün {t} token':[' · {t} tokens today',' · heute {t} Tokens',' · hoy {t} tokens'," · {t} tokens aujourd'hui"],
+'{h} saat önce: {c} Claude, {x} Codex':['{h} h ago: {c} Claude, {x} Codex','vor {h} Std.: {c} Claude, {x} Codex','hace {h} h: {c} Claude, {x} Codex','il y a {h} h : {c} Claude, {x} Codex'],
+'Bildirim izni verilmedi':['Notification permission denied','Benachrichtigungen nicht erlaubt','Permiso de notificaciones denegado','Notifications refusées'],
+'Tarayıcı ayarlarından açabilirsin':['You can turn it on in your browser settings','Du kannst es in den Browser-Einstellungen erlauben','Puedes activarlo en los ajustes del navegador','Tu peux les activer dans les réglages du navigateur'],
+'Masaüstü bildirimi burada çalışmıyor':["Desktop notifications don't work here",'Desktop-Benachrichtigungen funktionieren hier nicht','Las notificaciones de escritorio no funcionan aquí','Les notifications du bureau ne marchent pas ici'],
+'Canlı sürümde (localhost) dene':['Try the live version (localhost)','Probiere die Live-Version (localhost)','Prueba la versión en vivo (localhost)','Essaie la version locale (localhost)'],
+'Önce görevi yaz':['Write the task first','Schreib zuerst die Aufgabe','Escribe primero la tarea',"Écris d'abord la tâche"],
+'görev gönderildi, birkaç saniye içinde gezegen canlanır':['task sent, the planet will light up in a few seconds','Aufgabe gesendet, der Planet leuchtet gleich auf','tarea enviada, el planeta se activará en unos segundos','tâche envoyée, la planète va s’animer dans quelques secondes'],
+'Görev gönderilemedi':['Could not send the task','Aufgabe konnte nicht gesendet werden','No se pudo enviar la tarea',"Impossible d'envoyer la tâche"],
+'Gezegen gizlendi':['Planet hidden','Planet ausgeblendet','Planeta oculto','Planète masquée'],
+'Soldaki listenin altındaki "Gizli projeler"den geri açabilirsin':['Bring it back from "Hidden projects" at the bottom of the list','Unter "Ausgeblendete Projekte" am Ende der Liste wieder einblenden','Recupéralo desde "Proyectos ocultos" al final de la lista','Récupère-la depuis "Projets masqués" en bas de la liste'],
+'Oturum kimliği kopyalandı':['Session ID copied','Sitzungs-ID kopiert','ID de sesión copiado','ID de session copié'],
+'Kopyalanamadı':['Could not copy','Kopieren fehlgeschlagen','No se pudo copiar','Copie impossible'],
+'Açılamadı':['Could not open','Konnte nicht geöffnet werden','No se pudo abrir',"Impossible d'ouvrir"],
+'Görüntü hafif moda geçti':['Switched to light mode','Auf leichten Modus gewechselt','Cambiado a modo ligero','Passage en mode léger'],
+'saniyede {n} kare ölçüldü; alttan değiştirebilirsin':['measured {n} frames per second; you can change it at the bottom','{n} Bilder pro Sekunde gemessen; unten änderbar','se midieron {n} fotogramas por segundo; puedes cambiarlo abajo','{n} images par seconde mesurées ; modifiable en bas'],
+'● Takılmış olabilir: {t}':['● May be stuck: {t}','● Hängt vielleicht: {t}','● Puede estar atascado: {t}','● Peut-être bloqué : {t}'],
+'Tekrar · {t}':['Replay · {t}','Replay · {t}','Repetición · {t}','Rejouer · {t}'],
+'Bu saatte hareket yok':['No activity at this time','Zu dieser Zeit keine Aktivität','Sin actividad a esta hora','Aucune activité à cette heure'],
+'{h} sa {m} dk':['{h} h {m} min','{h} Std. {m} Min.','{h} h {m} min','{h} h {m} min'],
+'{m} dk':['{m} min','{m} Min.','{m} min','{m} min'],
+'Rapor hazırlanıyor…':['Preparing report…','Bericht wird erstellt…','Preparando informe…','Préparation du rapport…'],
+'Proje':['Project','Projekt','Proyecto','Projet'],'Aktif süre':['Active time','Aktive Zeit','Tiempo activo','Temps actif'],
+'İstek':['Requests','Anfragen','Peticiones','Demandes'],'Biten görev':['Tasks done','Erledigt','Tareas hechas','Tâches finies'],
+'Soru':['Questions','Fragen','Preguntas','Questions'],'Düzenleme':['Edits','Änderungen','Ediciones','Modifications'],
+'Son 7 gün':['Last 7 days','Letzte 7 Tage','Últimos 7 días','7 derniers jours'],
+'aktif süre, ajan kayıtlarının 10 dakikalık dilimlerinden hesaplanır':['active time is counted from 10-minute slots of agent logs','aktive Zeit wird aus 10-Minuten-Abschnitten der Agentenlogs berechnet','el tiempo activo se calcula con tramos de 10 minutos de los registros','le temps actif est calculé par tranches de 10 minutes des journaux'],
+'Bu hafta kayıt yok':['Nothing recorded this week','Diese Woche nichts erfasst','Sin registros esta semana','Rien cette semaine'],
+'Markdown olarak kopyala':['Copy as Markdown','Als Markdown kopieren','Copiar como Markdown','Copier en Markdown'],
+'Rapor kopyalandı':['Report copied','Bericht kopiert','Informe copiado','Rapport copié'],
+'Rapor sadece bilgisayarındaki canlı sürümde (start.bat) çalışır.':['The report only works in the live version on your computer (start.bat).','Der Bericht funktioniert nur in der Live-Version auf deinem Rechner (start.bat).','El informe solo funciona en la versión en vivo de tu ordenador (start.bat).','Le rapport ne marche que dans la version locale sur ton ordinateur (start.bat).'],
+'Örnek veri. Canlı sürüm: start.bat':['Sample data. Live version: start.bat','Beispieldaten. Live-Version: start.bat','Datos de ejemplo. Versión en vivo: start.bat','Données d’exemple. Version locale : start.bat'],
+'Sunucuya ulaşılamıyor. start.bat penceresi açık mı?':["Can't reach the server. Is the start.bat window open?",'Server nicht erreichbar. Ist das start.bat-Fenster offen?','No se puede contactar con el servidor. ¿Está abierta la ventana de start.bat?','Serveur injoignable. La fenêtre start.bat est-elle ouverte ?'],
+// server-side phrases (translated when state arrives)
+'{n} dakikadır hiç kayıt yok':['no log entries for {n} min','seit {n} Min. keine Logeinträge','sin registros desde hace {n} min','aucun journal depuis {n} min'],
+'{n} dakikadır dosya değişmedi':['no file changes for {n} min','seit {n} Min. keine Dateiänderung','sin cambios de archivos desde hace {n} min','aucun fichier modifié depuis {n} min'],
+'bu görevde {n} komut hata verdi':['{n} commands failed in this task','{n} Befehle sind in dieser Aufgabe fehlgeschlagen','{n} comandos fallaron en esta tarea','{n} commandes ont échoué dans cette tâche'],
+'dosya düzenliyor: {f}':['editing file: {f}','bearbeitet Datei: {f}','editando archivo: {f}','modifie : {f}'],
+'{n} dosya değişikliği (Codex dışı)':['{n} file changes (outside Codex)','{n} Dateiänderungen (außerhalb von Codex)','{n} cambios de archivos (fuera de Codex)','{n} modifications (hors Codex)'],
+'Adsız oturum':['Untitled session','Unbenannte Sitzung','Sesión sin título','Session sans titre'],
+'kök dizin':['root','Stammordner','raíz','racine'],
+'Görev boş':['The task is empty','Die Aufgabe ist leer','La tarea está vacía','La tâche est vide'],
+};
+const LI={en:0,de:1,es:2,fr:3}[LANG];
+function TR(s,v){let r=LI==null?s:(DICT[s]?DICT[s][LI]:s);if(v)for(const k in v)r=r.split('{'+k+'}').join(v[k]);return r}
+// server text: exact phrases and the few sentence patterns the server builds
+const SRV=[[/^(\d+) dakikadır hiç kayıt yok$/,m=>TR('{n} dakikadır hiç kayıt yok',{n:m[1]})],[/^(\d+) dakikadır dosya değişmedi$/,m=>TR('{n} dakikadır dosya değişmedi',{n:m[1]})],
+ [/^bu görevde (\d+) komut hata verdi$/,m=>TR('bu görevde {n} komut hata verdi',{n:m[1]})],[/^dosya düzenliyor: (.*)$/,m=>TR('dosya düzenliyor: {f}',{f:m[1]})],
+ [/^(\d+) dosya değişikliği \(Codex dışı\)$/,m=>TR('{n} dosya değişikliği (Codex dışı)',{n:m[1]})]];
+function trSrv(x){if(LI==null||x==null)return x;if(typeof x==='string'){if(DICT[x])return TR(x);for(const [re,f] of SRV){const m=x.match(re);if(m)return f(m)}
+  return x.replace(/ · (\d+) dosya · (\d+) tur$/,(_,a,b)=>' · '+TR('{n} dosya',{n:a})+' · '+TR('{n} tur',{n:b})).replace(/ · (\d+) tur$/,(_,b)=>' · '+TR('{n} tur',{n:b}))}
+ if(Array.isArray(x))return x.map(trSrv);if(typeof x==='object'){const o={};for(const k in x)o[k]=(k==='key'||k==='id'||k==='cwd'||k==='name')?x[k]:trSrv(x[k]);return o}return x}
+// static markup: text nodes and attributes that are whole phrases
+function trDom(root){if(LI==null)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const t=n.nodeValue.trim();if(t&&DICT[t])n.nodeValue=n.nodeValue.replace(t,TR(t))}
+ root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(e=>{for(const a of ['placeholder','aria-label','title']){const v=e.getAttribute(a);if(v&&DICT[v])e.setAttribute(a,TR(v))}})}
+
+trDom(document.body);
+{const ls=document.getElementById('lang');ls.innerHTML=Object.entries(LANGS).map(([k,v])=>`<option value="${k}"${k===LANG?' selected':''}>${v}</option>`).join('');ls.addEventListener('change',()=>{try{localStorage.setItem('orrery-lang',ls.value)}catch(e){}location.reload()})}
+
 let sunInfo='',sunPT=-1e9,sunPC=SUN,sunAct=0,lastFeed=null;
 const PAL=['#ff6fae','#ffb04a','#45e0c0','#ffd84d','#a88bff','#5fd3ff','#ff7d6b','#7cf0a0','#c98bff','#4fa8ff','#ff9fd0','#e8e17a','#7fe3ff','#b8a1ff'];
 const daysOf=iso=>Math.max(0,(Date.now()-Date.parse(iso))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ago=d=>d<2/1440?'şu an':d<1/24?Math.round(d*1440)+' dk önce':d<1?Math.round(d*24)+' sa önce':Math.round(d)+' gün önce';
+const ago=d=>d<2/1440?TR('şu an'):d<1/24?TR('{n} dk önce',{n:Math.round(d*1440)}):d<1?TR('{n} sa önce',{n:Math.round(d*24)}):TR('{n} gün önce',{n:Math.round(d)});
 const tok=t=>(t>=100?Math.round(t):t.toFixed(1).replace('.',','))+' M';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -274,7 +452,7 @@ const narrow=()=>W<760;
 const area=open=>{const l=narrow()?0:322,r=open&&!narrow()?392:0;return {w:W-l-r,cx:(l+W-r)/2,h:narrow()?H*(open?.38:.58):H,cy:narrow()?H*(open?.2:.3):H/2}};
 const fitScale=()=>{const a=area(false);return Math.min(a.w,a.h)/(2*((win==='all'?BR:BR-85)+95))};
 const home=()=>{const a=area(false),s=fitScale();return {s,x:-(a.cx-W/2)/s,y:-(a.cy-H/2)/s}};
-try{FX=createFX(document.getElementById('gl'))}catch(e){document.getElementById('loading').textContent='Bu tarayıcıda WebGL açılamadı.';throw e}
+try{FX=createFX(document.getElementById('gl'))}catch(e){document.getElementById('loading').textContent=TR('Bu tarayıcıda WebGL açılamadı.');throw e}
 size();const view=home(),want={...view};
 const ro=new ResizeObserver(()=>{size();if(ready)refit()});ro.observe(stage);
 let sel=null,hov=null,paused=reduce,filter='all',t=0;
@@ -312,17 +490,17 @@ const plist=document.getElementById('plist'),det=document.getElementById('det');
 const match=o=>!qs||o.p.name.toLocaleLowerCase('tr').includes(qs);
 let pickMode=false,lastBN=0;
 function renderList(){if(pickMode){const all=[...B].sort((a,b)=>a.p.days-b.p.days).filter(match);
- plist.innerHTML=`<li class="pkall"><button class="chip" data-pkall="1">Hepsini seç</button><button class="chip" data-pknone="1">Hiçbirini</button></li>`+all.map(o=>`<li><label class="pk${hidden.has(o.p.name)?' off':''}"><input type="checkbox" data-pick="${esc(o.p.name)}"${hidden.has(o.p.name)?'':' checked'}><span class="dot" style="background:${esc(o.col)}"></span><span class="pn">${esc(o.p.name)}</span><span class="pt">${esc(o.p.live?'şu an':ago(o.p.days))}</span></label></li>`).join('');
- document.getElementById('cnt').textContent=`Haritada ${B.length-B.filter(o=>hidden.has(o.p.name)).length} / ${B.length} proje seçili. Zaman filtresi ayrıca uygulanır.`;return}
- const hid=B.filter(o=>hidden.has(o.p.name)&&match(o));plist.innerHTML=VIS().filter(match).map(o=>o.p).map(p=>{const tt=(p.cl+p.cx)||1;return `<li class="row"><button class="hide" data-hide="${esc(p.name)}" title="Haritadan gizle" aria-label="${esc(p.name)} gizle">gizle</button><button data-id="${esc(p.id)}"><span class="dot" style="background:${esc(p.col)}"></span><span class="pn">${esc(p.name)}</span><span class="pt"${p.waiting?' style="color:#ffd84d"':p.stuck?' style="color:#ff7d6b"':''}>${p.waiting?'cevap bekliyor':p.stuck?'takıldı?':esc(ago(p.days))}</span><span class="split"><i style="width:${p.cl/tt*100}%"></i><i style="width:${p.cx/tt*100}%"></i></span></button></li>`}).join('')
- +(hid.length?`<li><button class="hidtog" data-hidtog="1"><span class="dot" style="background:transparent;border:1px solid var(--mute)"></span><span class="pn">Gizli projeler (${hid.length})</span><span class="pt">${showHid?'kapat':'göster'}</span></button></li>`+(showHid?hid.map(o=>`<li class="row hid"><button data-show="${esc(o.p.name)}"><span class="dot" style="background:${esc(o.col)};opacity:.4"></span><span class="pn">${esc(o.p.name)}</span><span class="pt">haritaya ekle</span></button></li>`).join('')+`<li><button data-showall="1"><span class="dot" style="background:transparent"></span><span class="pn">Hepsini göster</span><span class="pt"></span></button></li>`:''):'')
- +(win==='all'?`<li><button data-id="belt"><span class="dot" style="background:#9aa3bd"></span><span class="pn">Asteroit kuşağı</span><span class="pt">${AST.length} oturum</span></button></li>`:'');
- document.getElementById('cnt').textContent=win==='all'?`Bütün projeler: ${nCl} Claude sohbeti, ${nCx} Codex oturumu.`:`Son ${win} günde üzerinde çalıştığın ${VIS().length} proje.`;
- document.getElementById('upd').textContent='Canlı · '+new Date(lastOk).toLocaleTimeString('tr-TR')+' güncellendi'}
+ plist.innerHTML=`<li class="pkall"><button class="chip" data-pkall="1">${TR('Hepsini seç')}</button><button class="chip" data-pknone="1">${TR('Hiçbirini')}</button></li>`+all.map(o=>`<li><label class="pk${hidden.has(o.p.name)?' off':''}"><input type="checkbox" data-pick="${esc(o.p.name)}"${hidden.has(o.p.name)?'':' checked'}><span class="dot" style="background:${esc(o.col)}"></span><span class="pn">${esc(o.p.name)}</span><span class="pt">${esc(o.p.live?TR('şu an'):ago(o.p.days))}</span></label></li>`).join('');
+ document.getElementById('cnt').textContent=TR('Haritada {a} / {b} proje seçili. Zaman filtresi ayrıca uygulanır.',{a:B.length-B.filter(o=>hidden.has(o.p.name)).length,b:B.length});return}
+ const hid=B.filter(o=>hidden.has(o.p.name)&&match(o));plist.innerHTML=VIS().filter(match).map(o=>o.p).map(p=>{const tt=(p.cl+p.cx)||1;return `<li class="row"><button class="hide" data-hide="${esc(p.name)}" title="${TR('Haritadan gizle')}" aria-label="${esc(TR('{name} gizle',{name:p.name}))}">${TR('gizle')}</button><button data-id="${esc(p.id)}"><span class="dot" style="background:${esc(p.col)}"></span><span class="pn">${esc(p.name)}</span><span class="pt"${p.waiting?' style="color:#ffd84d"':p.stuck?' style="color:#ff7d6b"':''}>${p.waiting?TR('cevap bekliyor'):p.stuck?TR('takıldı?'):esc(ago(p.days))}</span><span class="split"><i style="width:${p.cl/tt*100}%"></i><i style="width:${p.cx/tt*100}%"></i></span></button></li>`}).join('')
+ +(hid.length?`<li><button class="hidtog" data-hidtog="1"><span class="dot" style="background:transparent;border:1px solid var(--mute)"></span><span class="pn">${TR('Gizli projeler ({n})',{n:hid.length})}</span><span class="pt">${showHid?TR('kapat'):TR('göster')}</span></button></li>`+(showHid?hid.map(o=>`<li class="row hid"><button data-show="${esc(o.p.name)}"><span class="dot" style="background:${esc(o.col)};opacity:.4"></span><span class="pn">${esc(o.p.name)}</span><span class="pt">${TR('haritaya ekle')}</span></button></li>`).join('')+`<li><button data-showall="1"><span class="dot" style="background:transparent"></span><span class="pn">${TR('Hepsini göster')}</span><span class="pt"></span></button></li>`:''):'')
+ +(win==='all'?`<li><button data-id="belt"><span class="dot" style="background:#9aa3bd"></span><span class="pn">${TR('Asteroit kuşağı')}</span><span class="pt">${TR('{n} oturum',{n:AST.length})}</span></button></li>`:'');
+ document.getElementById('cnt').textContent=win==='all'?TR('Bütün projeler: {a} Claude sohbeti, {b} Codex oturumu.',{a:nCl,b:nCx}):TR('Son {w} günde üzerinde çalıştığın {n} proje.',{w:win,n:VIS().length});
+ document.getElementById('upd').textContent=TR('Canlı · {t} güncellendi',{t:new Date(lastOk).toLocaleTimeString(LOC)})}
 renderList();
 document.querySelectorAll('[data-w]').forEach(b=>b.addEventListener('click',()=>{win=b.dataset.w==='all'?'all':+b.dataset.w;document.querySelectorAll('[data-w]').forEach(x=>x.setAttribute('aria-pressed',x===b));layout();renderList();if(sel&&!sel.vis)select(null);else refit()}));
 plist.addEventListener('change',e=>{const c=e.target.closest('[data-pick]');if(!c)return;c.checked?hidden.delete(c.dataset.pick):hidden.add(c.dataset.pick);saveHidden();if(sel&&hidden.has(sel.p.name))select(null);layout();refit();renderList()});
-document.getElementById('pick').addEventListener('click',e=>{pickMode=!pickMode;e.currentTarget.setAttribute('aria-pressed',pickMode);e.currentTarget.textContent=pickMode?'Seçimi bitir':'Gezegenleri seç';renderList()});
+document.getElementById('pick').addEventListener('click',e=>{pickMode=!pickMode;e.currentTarget.setAttribute('aria-pressed',pickMode);e.currentTarget.textContent=pickMode?TR('Seçimi bitir'):TR('Gezegenleri seç');renderList()});
 plist.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.pkall){hidden.clear();saveHidden();layout();refit();renderList();return}
  if(d.pknone){B.forEach(o=>hidden.add(o.p.name));saveHidden();select(null);layout();refit();renderList();return}
@@ -334,7 +512,7 @@ plist.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
 document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b))}));
 document.getElementById('home').addEventListener('click',()=>select(null));
 const pb=document.getElementById('pause');
-const setPause=v=>{paused=v;pb.setAttribute('aria-pressed',v);pb.textContent=v?'Akışı başlat':'Akışı durdur'};setPause(paused);
+const setPause=v=>{paused=v;pb.setAttribute('aria-pressed',v);pb.textContent=v?TR('Akışı başlat'):TR('Akışı durdur')};setPause(paused);
 pb.addEventListener('click',()=>setPause(!paused));
 addEventListener('keydown',e=>{if(e.key==='Escape')select(null)});
 const rb=document.getElementById('reset');
@@ -344,28 +522,28 @@ const who=a=>a==='claude'?`<em style="color:${CL}">Claude</em>`:`<em style="colo
 function ringR(o){return Math.max(o.moons.length?o.moons[o.moons.length-1].rf*o.size:0,o.size*2.6)+16}
 function refit(){if(!sel){Object.assign(want,home());return}
  const ar=area(true),s=Math.min(ar.w,ar.h)/(2*(ringR(sel)+70));Object.assign(want,{s,x:sel.x-(ar.cx-W/2)/s,y:sel.y-(ar.cy-H/2)/s})}
-function open(reset,html){const st=det.scrollTop;det.innerHTML='<button class="x" aria-label="Kapat">×</button>'+html;det.querySelector('.x').addEventListener('click',()=>select(null));det.classList.add('open');det.scrollTop=0}
+function open(reset,html){const st=det.scrollTop;det.innerHTML='<button class="x" aria-label="'+TR('Kapat')+'">×</button>'+html;det.querySelector('.x').addEventListener('click',()=>select(null));det.classList.add('open');det.scrollTop=0}
 let panelId=null;
 function select(id){panelId=id;
  sel=id&&id!=='belt'?B.find(b=>b.p.id===id):null;
  plist.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',!!id&&b.dataset.id===id));
  refit();renderPanel(true)}
 function renderPanel(reset){const id=panelId;
- if(id==='belt'){open(reset,`<h2>Asteroit kuşağı</h2><p class="meta">Bir projeye bağlanmayan ${AST.length} oturum: tek seferlik görevler, sorular, kurulumlar</p>`+AST.map(a=>`<div class="ev"><time>${esc(ago(a.days))}</time><span>${who(a.who)} ${esc(a.n)}${a.who==='codex'?`<br><small class="pt">${a.ed?a.ed+' dosya · ':''}${tok(a.k)} token</small>`:''}</span></div>`).join(''));return}
+ if(id==='belt'){open(reset,`<h2>${TR('Asteroit kuşağı')}</h2><p class="meta">${TR('Bir projeye bağlanmayan {n} oturum: tek seferlik görevler, sorular, kurulumlar',{n:AST.length})}</p>`+AST.map(a=>`<div class="ev"><time>${esc(ago(a.days))}</time><span>${who(a.who)} ${esc(a.n)}${a.who==='codex'?`<br><small class="pt">${a.ed?TR('{n} dosya',{n:a.ed})+' · ':''}${tok(a.k)} token</small>`:''}</span></div>`).join(''));return}
  if(!sel){det.classList.remove('open');return}
  const p=sel.p,mx=Math.max(1,...p.mods.map(m=>m[1]));
- open(reset,`<h2>${esc(p.name)}</h2><p class="meta" style="overflow-wrap:anywhere">${esc(p.cwd)}${p.tok?` · ${tok(p.tok)} token`:''}</p><div class="acts">${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<button class="chip" data-act="open">Klasörü aç</button><button class="chip" data-act="code">VS Code'da aç</button>`:''}<button class="chip" data-hidep="1">Haritadan gizle</button></div>
- ${p.waiting?`<div class="alert" style="border-color:#ffd84d"><b style="color:#ffd84d">${p.waiting.who==='claude'?'Claude':'Codex'} cevabını bekliyor</b><span>${esc(md(p.waiting.t))} · ${esc(ago(daysOf(p.waiting.since)))}</span></div>`:''}${p.stuck?`<div class="alert" style="border-color:#ff7d6b"><b style="color:#ff7d6b">Takılmış olabilir</b><span>${p.stuck.who==='claude'?'Claude':'Codex'}: ${esc(p.stuck.t)}</span></div>`:''}<div class="stats"><div class="st"><span>Claude</span><strong style="color:${CL}">${p.cl}</strong></div><div class="st"><span>Codex oturumu</span><strong style="color:${CX}">${p.cx}</strong></div>
- <div class="st"><span>Bugün token</span><strong>${tok((p.today.codex+p.today.claude)/1e6)}</strong></div><div class="st"><span>Son aktivite</span><strong>${esc(ago(p.days))}</strong></div></div>
- <h3>Şu an çalışan ajanlar</h3>${p.live?`<div class="live"><span class="pulse" style="background:${p.live.who==='claude'?CL:CX}"></span>${who(p.live.who)}<span>${esc(p.live.t)}</span></div>`:'<p class="note">Şu an bu gezegende çalışan ajan yok.</p>'}
- ${p.git?`<h3>Git</h3><div class="git"><span>Dal: <b>${esc(p.git.branch||'?')}</b></span>${p.git.dirty?`<span style="color:#ffb04a">${p.git.dirty} commitlenmemiş değişiklik</span>`:'<span>Çalışma alanı temiz</span>'}${p.git.ahead?`<span>${p.git.ahead} commit gönderilmedi</span>`:''}${p.git.behind?`<span>${p.git.behind} commit geride</span>`:''}${p.git.last?`<span class="pt">Son commit ${esc(ago(daysOf(p.git.last)))}: ${esc(p.git.msg||'')}</span>`:''}</div>`:''}
- ${p.gh&&(p.gh.prs||p.gh.run)?`<h3>GitHub</h3><div class="git gh">${p.gh.run?`<span>Son CI: ${esc(p.gh.run.name||'')} <span class="ci ${p.gh.run.conclusion==='success'?'ok':p.gh.run.conclusion?'fail':'pending'}">${esc(p.gh.run.conclusion||p.gh.run.status||'')}</span></span>`:''}${(p.gh.prs||[]).length?p.gh.prs.map(pr=>`<span><a href="${esc(pr.url||'#')}" target="_blank" rel="noopener">#${pr.n} ${esc(pr.t)}</a>${pr.draft?' <span class="pt">taslak</span>':''}${pr.ci?`<span class="ci ${pr.ci}">${pr.ci==='ok'?'geçti':pr.ci==='fail'?'kırıldı':'sürüyor'}</span>`:''}</span>`).join(''):'<span class="pt">Açık PR yok</span>'}</div>`:''}
- ${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<h3>Codex'e görev ver</h3><div class="task"><textarea id="taskq" placeholder="Bu projede Codex ne yapsın?"></textarea><button class="chip" data-task="1">Codex'e gönder</button></div>`:''}
- ${p.agents.length?`<h3>Alt ajanlar · ${p.agents.length}${p.agents.filter(a=>a.live).length?` · ${p.agents.filter(a=>a.live).length} çalışıyor`:''}</h3>${p.agents.map(a=>`<div class="ses"><span class="pulse" style="background:${a.who==='claude'?CL:CX};${a.live?'':'animation:none;opacity:.35'}"></span><span class="st2"><b>${esc(a.nick)}${a.role?` · ${esc(a.role)}`:''}</b><small>${a.live?'şu an çalışıyor':esc(ago(daysOf(a.d)))} · ${a.turns} tur · ${tok(a.k)} token</small></span></div>`).join('')}`:''}
- ${p.changes.length?`<h3>Son değişen dosyalar</h3>${p.changes.slice(0,10).map(c=>`<div class="chg"><span class="dot" style="background:${c.who==='claude'?CL:CX}"></span><span class="cf">${esc(c.f)}</span><time>${esc(ago(daysOf(c.d)))}</time></div>`).join('')}<p class="note">Turuncu: Codex dışında yapılan değişiklik (Claude ya da sen). Mavi: Codex.</p>`:''}
- ${p.sessions.length?`<h3>Oturumlar · ${p.e} dosya düzenlemesi</h3>${p.sessions.map(x=>`<button class="ses" data-sid="${esc(x.id)}" title="Oturum kimliğini kopyala"><span class="pulse" style="background:${x.who==='claude'?CL:CX};${x.live?'':'animation:none;opacity:.35'}"></span><span class="st2"><b>${esc(md(x.t))}</b><small>${esc(ago(daysOf(x.d)))} · ${x.turns} tur · ${tok(x.k)} token</small></span></button>`).join('')}`:''}
- <h3>Modüller · en çok düzenlenen klasörler</h3>${p.mods.length?p.mods.map(([n,c])=>`<div class="mod"><div><span>${esc(n)}</span><span>${c} düzenleme</span></div><div class="bar"><div style="width:${c/mx*100}%"><i style="width:0"></i><i style="width:100%"></i></div></div></div>`).join(''):'<p class="note">Bu projede dosya düzenlemesi kaydı yok. claude.ai sohbetleri dosya bilgisi vermiyor.</p>'}
- <h3>Zaman çizelgesi</h3>${p.ev.map(e=>`<div class="ev"><time>${esc(ago(daysOf(e.d)))}</time><span>${who(e.who)} ${esc(e.t)}</span></div>`).join('')}`);
+ open(reset,`<h2>${esc(p.name)}</h2><p class="meta" style="overflow-wrap:anywhere">${esc(p.cwd)}${p.tok?` · ${tok(p.tok)} token`:''}</p><div class="acts">${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<button class="chip" data-act="open">${TR('Klasörü aç')}</button><button class="chip" data-act="code">${TR("VS Code'da aç")}</button>`:''}<button class="chip" data-hidep="1">${TR('Haritadan gizle')}</button></div>
+ ${p.waiting?`<div class="alert" style="border-color:#ffd84d"><b style="color:#ffd84d">${TR('{who} cevabını bekliyor',{who:p.waiting.who==='claude'?'Claude':'Codex'})}</b><span>${esc(md(p.waiting.t))} · ${esc(ago(daysOf(p.waiting.since)))}</span></div>`:''}${p.stuck?`<div class="alert" style="border-color:#ff7d6b"><b style="color:#ff7d6b">${TR('Takılmış olabilir')}</b><span>${p.stuck.who==='claude'?'Claude':'Codex'}: ${esc(p.stuck.t)}</span></div>`:''}<div class="stats"><div class="st"><span>Claude</span><strong style="color:${CL}">${p.cl}</strong></div><div class="st"><span>${TR('Codex oturumu')}</span><strong style="color:${CX}">${p.cx}</strong></div>
+ <div class="st"><span>${TR('Bugün token')}</span><strong>${tok((p.today.codex+p.today.claude)/1e6)}</strong></div><div class="st"><span>${TR('Son aktivite')}</span><strong>${esc(ago(p.days))}</strong></div></div>
+ <h3>${TR('Şu an çalışan ajanlar')}</h3>${p.live?`<div class="live"><span class="pulse" style="background:${p.live.who==='claude'?CL:CX}"></span>${who(p.live.who)}<span>${esc(p.live.t)}</span></div>`:'<p class="note">'+TR('Şu an bu gezegende çalışan ajan yok.')+'</p>'}
+ ${p.git?`<h3>Git</h3><div class="git"><span>${TR('Dal:')} <b>${esc(p.git.branch||'?')}</b></span>${p.git.dirty?`<span style="color:#ffb04a">${TR('{n} commitlenmemiş değişiklik',{n:p.git.dirty})}</span>`:'<span>'+TR('Çalışma alanı temiz')+'</span>'}${p.git.ahead?`<span>${TR('{n} commit gönderilmedi',{n:p.git.ahead})}</span>`:''}${p.git.behind?`<span>${TR('{n} commit geride',{n:p.git.behind})}</span>`:''}${p.git.last?`<span class="pt">${TR('Son commit {t}:',{t:esc(ago(daysOf(p.git.last)))})} ${esc(p.git.msg||'')}</span>`:''}</div>`:''}
+ ${p.gh&&(p.gh.prs||p.gh.run)?`<h3>GitHub</h3><div class="git gh">${p.gh.run?`<span>${TR('Son CI:')} ${esc(p.gh.run.name||'')} <span class="ci ${p.gh.run.conclusion==='success'?'ok':p.gh.run.conclusion?'fail':'pending'}">${esc(p.gh.run.conclusion||p.gh.run.status||'')}</span></span>`:''}${(p.gh.prs||[]).length?p.gh.prs.map(pr=>`<span><a href="${esc(pr.url||'#')}" target="_blank" rel="noopener">#${pr.n} ${esc(pr.t)}</a>${pr.draft?' <span class="pt">'+TR('taslak')+'</span>':''}${pr.ci?`<span class="ci ${pr.ci}">${pr.ci==='ok'?TR('geçti'):pr.ci==='fail'?TR('kırıldı'):TR('sürüyor')}</span>`:''}</span>`).join(''):'<span class="pt">'+TR('Açık PR yok')+'</span>'}</div>`:''}
+ ${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<h3>${TR("Codex'e görev ver")}</h3><div class="task"><textarea id="taskq" placeholder="${TR('Bu projede Codex ne yapsın?')}"></textarea><button class="chip" data-task="1">${TR("Codex'e gönder")}</button></div>`:''}
+ ${p.agents.length?`<h3>${TR('Alt ajanlar')} · ${p.agents.length}${p.agents.filter(a=>a.live).length?` · ${TR('{n} çalışıyor',{n:p.agents.filter(a=>a.live).length})}`:''}</h3>${p.agents.map(a=>`<div class="ses"><span class="pulse" style="background:${a.who==='claude'?CL:CX};${a.live?'':'animation:none;opacity:.35'}"></span><span class="st2"><b>${esc(a.nick)}${a.role?` · ${esc(a.role)}`:''}</b><small>${a.live?TR('şu an çalışıyor'):esc(ago(daysOf(a.d)))} · ${TR('{n} tur',{n:a.turns})} · ${tok(a.k)} token</small></span></div>`).join('')}`:''}
+ ${p.changes.length?`<h3>${TR('Son değişen dosyalar')}</h3>${p.changes.slice(0,10).map(c=>`<div class="chg"><span class="dot" style="background:${c.who==='claude'?CL:CX}"></span><span class="cf">${esc(c.f)}</span><time>${esc(ago(daysOf(c.d)))}</time></div>`).join('')}<p class="note">${TR('Turuncu: Codex dışında yapılan değişiklik (Claude ya da sen). Mavi: Codex.')}</p>`:''}
+ ${p.sessions.length?`<h3>${TR('Oturumlar · {n} dosya düzenlemesi',{n:p.e})}</h3>${p.sessions.map(x=>`<button class="ses" data-sid="${esc(x.id)}" title="${TR('Oturum kimliğini kopyala')}"><span class="pulse" style="background:${x.who==='claude'?CL:CX};${x.live?'':'animation:none;opacity:.35'}"></span><span class="st2"><b>${esc(md(x.t))}</b><small>${esc(ago(daysOf(x.d)))} · ${TR('{n} tur',{n:x.turns})} · ${tok(x.k)} token</small></span></button>`).join('')}`:''}
+ <h3>${TR('Modüller · en çok düzenlenen klasörler')}</h3>${p.mods.length?p.mods.map(([n,c])=>`<div class="mod"><div><span>${esc(n)}</span><span>${TR('{n} düzenleme',{n:c})}</span></div><div class="bar"><div style="width:${c/mx*100}%"><i style="width:0"></i><i style="width:100%"></i></div></div></div>`).join(''):'<p class="note">'+TR('Bu projede dosya düzenlemesi kaydı yok. claude.ai sohbetleri dosya bilgisi vermiyor.')+'</p>'}
+ <h3>${TR('Zaman çizelgesi')}</h3>${p.ev.map(e=>`<div class="ev"><time>${esc(ago(daysOf(e.d)))}</time><span>${who(e.who)} ${esc(e.t)}</span></div>`).join('')}`);
 }
 
 // ---- particles: work flowing from you (sun) to projects
@@ -449,7 +627,7 @@ function frame(){
   if(o===drag&&moved>=6){o.x+=(bx-o.x)*.35;o.y+=(by-o.y)*.35}else{o.x+=(bx+fx-o.x)*.12;o.y+=(by+fy-o.y)*.12}});
  if(!paused)VIS().forEach(o=>{if(!o.p.live||o.p.waiting)return;o.acc+=.35+.08*Math.min(8,o.p.rc+o.p.rx);while(o.acc>1){o.acc--;if(parts.length<700)spawn(o)}});
  FX.begin(view,dpr,t);
- {const ln=VIS().filter(o=>o.p.live).length,ag=VIS().reduce((s,o)=>s+(o.p.live?Math.max(1,(o.p.agents||[]).length):0),0);sunAct+=(Math.min(1,ag/4)-sunAct)*.02;FX.sunState(sunAct,(performance.now()-sunPT)/1000,sunPC);sunInfo=ln?`${ln} proje · ${ag} ajan çalışıyor`:'sakin'}
+ {const ln=VIS().filter(o=>o.p.live).length,ag=VIS().reduce((s,o)=>s+(o.p.live?Math.max(1,(o.p.agents||[]).length):0),0);sunAct+=(Math.min(1,ag/4)-sunAct)*.02;FX.sunState(sunAct,(performance.now()-sunPT)/1000,sunPC);sunInfo=ln?TR('{a} proje · {b} ajan çalışıyor',{a:ln,b:ag}):TR('sakin')}
  const sc=1/Math.sqrt(Math.max(.3,view.s));
  VIS().forEach(o=>{const dim=(sel&&sel!==o)||(qs&&!match(o)),L=Math.max(1,Math.hypot(o.x,o.y)),sx=o.x/L*38,sy=o.y/L*38,cx=(sx+o.x)/2+o.bx,cy=(sy+o.y)/2+o.by;
   const pc=(t*.0022*(1+o.fresh)+o.phase)%1,ph=pc*pc*pc*.85+pc*.15;
@@ -485,10 +663,10 @@ function frame(){
   if(sel===o)return;LB.push(()=>{g.globalAlpha=dim?.4:1;g.textAlign='center';g.textBaseline='top';
    const fs=13/view.s,ly=o.y+Math.max(o.moons.length?o.moons[o.moons.length-1].rf*o.size:0,o.size*1.35,o.drones&&o.drones.length?(Math.max(o.moons.length?o.moons[o.moons.length-1].rf*o.size:0,o.size*2.7)+30)*.86:0)+8;
    g.font=`600 ${fs}px Inter,sans-serif`;g.fillStyle='rgba(0,0,0,.65)';g.fillText(o.p.name,o.x+1/view.s,ly+1/view.s);g.fillStyle='#f1f3fa';g.fillText(o.p.name,o.x,ly);
-   g.font=`500 ${fs*.88}px Inter,sans-serif`;if(o.p.waiting){g.fillStyle='#ffd84d';g.fillText('● Cevabını bekliyor · '+ago(daysOf(o.p.waiting.since)),o.x,ly+fs*1.25);g.globalAlpha=1;return}if(o.p.stuck){g.fillStyle='#ff7d6b';g.fillText('● Takılmış olabilir',o.x,ly+fs*1.25);g.globalAlpha=1;return}g.fillStyle=o.p.live?(o.p.live.who==='claude'?CL:CX):'#9aa1b8';g.fillText(o.p.live?`● ${o.p.live.who==='claude'?'Claude':'Codex'} çalışıyor${o.p.live.subs?` · ${o.p.live.subs} alt ajan`:''}`:ago(o.p.days),o.x,ly+fs*1.25);g.globalAlpha=1})});
+   g.font=`500 ${fs*.88}px Inter,sans-serif`;if(o.p.waiting){g.fillStyle='#ffd84d';g.fillText(TR('● Cevabını bekliyor')+' · '+ago(daysOf(o.p.waiting.since)),o.x,ly+fs*1.25);g.globalAlpha=1;return}if(o.p.stuck){g.fillStyle='#ff7d6b';g.fillText(TR('● Takılmış olabilir'),o.x,ly+fs*1.25);g.globalAlpha=1;return}g.fillStyle=o.p.live?(o.p.live.who==='claude'?CL:CX):'#9aa1b8';g.fillText(o.p.live?`● ${TR('{who} çalışıyor',{who:o.p.live.who==='claude'?'Claude':'Codex'})}${o.p.live.subs?` · ${TR('{n} alt ajan',{n:o.p.live.subs})}`:''}`:ago(o.p.days),o.x,ly+fs*1.25);g.globalAlpha=1})});
  if(win==='all'){rocks.forEach(r=>{if(!paused)r.ang+=r.sp;if(!shown(r.who))return;const x=Math.cos(r.ang)*(BR+r.off),y=Math.sin(r.ang)*(BR+r.off),hv=hov==='belt';
    FX.pt(x,y,r.sz*1.7,r.who==='claude'?'#e0a483':'#a4b8de',(sel?.2:.3+.5*r.fresh)*(hv?1.6:1),1)});
-  LB.push(()=>{g.globalAlpha=sel?.3:.85;g.fillStyle='#9aa1b8';g.font=`500 ${12/view.s}px Inter,sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.fillText(`Asteroit kuşağı · ${AST.length} tek seferlik oturum`,0,-BR-44);g.globalAlpha=1})}
+  LB.push(()=>{g.globalAlpha=sel?.3:.85;g.fillStyle='#9aa1b8';g.font=`500 ${12/view.s}px Inter,sans-serif`;g.textAlign='center';g.textBaseline='bottom';g.fillText(TR('Asteroit kuşağı · {n} tek seferlik oturum',{n:AST.length}),0,-BR-44);g.globalAlpha=1})}
  for(let i=parts.length-1;i>=0;i--){const q=parts[i],o=q.o;
   if(!paused){q.ovx=(q.ovx+(o.x-q.ox)*.045)*.9;q.ovy=(q.ovy+(o.y-q.oy)*.045)*.9;q.ox+=q.ovx;q.oy+=q.ovy;
    if(q.cap){q.cap.a+=q.cap.w;q.cap.r*=.985;q.cap.w*=1.012;q.cap.l-=.017}else{q.v=Math.min(.03,q.v+q.g*(.3+4*q.u*q.u));q.u+=q.v;if(q.u>=1){q.u=1;const [px,py]=bez(q,1);q.cap={a:Math.atan2(py-q.oy,px-q.ox),r:Math.max(o.size*1.2,Math.hypot(px-q.ox,py-q.oy)+o.size*.5),w:(q.bend>0?1:-1)*(.05+rnd()*.05),l:1}}}}
@@ -507,7 +685,7 @@ function frame(){
  VIS().forEach(o=>{if(o.p.waiting){const k=(t*.02+o.phase)%1;g.strokeStyle=`rgba(255,216,77,${.9*(1-k)})`;g.lineWidth=2.2/view.s;g.beginPath();g.arc(o.x,o.y,o.size*(1.15+k*1.6),0,7);g.stroke();g.strokeStyle='rgba(255,216,77,.85)';g.lineWidth=1.6/view.s;g.beginPath();g.arc(o.x,o.y,o.size+4,0,7);g.stroke()}
   else if(o.p.stuck){g.strokeStyle=`rgba(255,125,107,${.55+.35*Math.sin(t*.1)})`;g.lineWidth=1.8/view.s;g.setLineDash([6/view.s,5/view.s]);g.beginPath();g.arc(o.x,o.y,o.size+6,0,7);g.stroke();g.setLineDash([])}});
  if(sel&&sel.vis)modRing(sel);
- LB.push(()=>{const k=1/Math.sqrt(Math.max(.4,view.s));g.save();g.textAlign='center';g.textBaseline='top';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8/view.s;try{g.letterSpacing=(4*k)+'px'}catch(e){}g.fillStyle='rgba(255,226,170,.95)';g.font=`700 ${13*k}px Sora,sans-serif`;g.fillText('SEN',2*k,50);try{g.letterSpacing='0px'}catch(e){}g.fillStyle=sunAct>.05?'rgba(255,200,130,.8)':'rgba(200,190,175,.55)';g.font=`500 ${10.5*k}px Inter,sans-serif`;g.fillText(sunInfo,0,50+18*k);g.restore()});
+ LB.push(()=>{const k=1/Math.sqrt(Math.max(.4,view.s));g.save();g.textAlign='center';g.textBaseline='top';g.shadowColor='rgba(0,0,0,.8)';g.shadowBlur=8/view.s;try{g.letterSpacing=(4*k)+'px'}catch(e){}g.fillStyle='rgba(255,226,170,.95)';g.font=`700 ${13*k}px Sora,sans-serif`;g.fillText(TR('SEN'),2*k,50);try{g.letterSpacing='0px'}catch(e){}g.fillStyle=sunAct>.05?'rgba(255,200,130,.8)':'rgba(200,190,175,.55)';g.font=`500 ${10.5*k}px Inter,sans-serif`;g.fillText(sunInfo,0,50+18*k);g.restore()});
  for(const f of LB)f();
  fpsTick();
  requestAnimationFrame(frame);
@@ -519,36 +697,36 @@ const toastsEl=document.getElementById('toasts');
 function toast(who,title,text,urgent){const d=document.createElement('div');d.className='toast';d.innerHTML=`<b style="color:${who==='claude'?CL:CX}">${esc(title)}</b><span>${esc(text||'')}</span>`;toastsEl.prepend(d);
  while(toastsEl.children.length>4)toastsEl.lastChild.remove();setTimeout(()=>{d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(()=>d.remove(),600)},7000);
  try{if(bellOn&&'Notification' in window&&Notification.permission==='granted'&&(document.hidden||urgent))new Notification(title,{body:text||''})}catch(e){}}
-const KIND={prompt:'yeni istek',done:'görevi bitirdi',stop:'durduruldu',edit:'dosya değişti',ask:'soru sordu'};
+const KIND={prompt:TR('yeni istek'),done:TR('görevi bitirdi'),stop:TR('durduruldu'),edit:TR('dosya değişti'),ask:TR('soru sordu')};
 const md=s=>String(s||'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*_`#>]/g,'').trim();
 function onState(st){
  {const f=(st.feed||[])[0],id=f?f.d+'|'+f.key+'|'+f.kind:null;if(lastFeed!==null&&id&&id!==lastFeed){sunPT=performance.now();sunPC=f.who==='claude'?CL:CX}if(id)lastFeed=id}
  const live=new Map(st.projects.filter(p=>p.live).map(p=>[p.key,p]));
- if(prevLive&&!sampleMode){for(const [k,p] of live)if(!prevLive.has(k))toast(p.live.who,`${p.live.who==='claude'?'Claude':'Codex'} · ${p.name}`,'çalışmaya başladı: '+md(p.live.t));
-  for(const [k,p] of prevLive)if(!live.has(k)){const ev=(st.feed||[]).find(e=>e.key===k&&e.kind!=='prompt');toast(p.live.who,`${p.live.who==='claude'?'Claude':'Codex'} · ${p.name}`,ev?(ev.kind==='stop'?'durduruldu':'bitti: '+md(ev.t)):'işini bitirdi')}}
+ if(prevLive&&!sampleMode){for(const [k,p] of live)if(!prevLive.has(k))toast(p.live.who,`${p.live.who==='claude'?'Claude':'Codex'} · ${p.name}`,TR('çalışmaya başladı: {t}',{t:md(p.live.t)}));
+  for(const [k,p] of prevLive)if(!live.has(k)){const ev=(st.feed||[]).find(e=>e.key===k&&e.kind!=='prompt');toast(p.live.who,`${p.live.who==='claude'?'Claude':'Codex'} · ${p.name}`,ev?(ev.kind==='stop'?TR('durduruldu'):TR('bitti: {t}',{t:md(ev.t)})):TR('işini bitirdi'))}}
  prevLive=live;
  const wt=new Map(st.projects.filter(p=>p.waiting).map(p=>[p.key,p])),sk=new Map(st.projects.filter(p=>p.stuck).map(p=>[p.key,p]));
- if(prevWait&&!sampleMode){for(const [k,p] of wt)if(!prevWait.has(k))toast(p.waiting.who,`${p.name}: cevabını bekliyor`,md(p.waiting.t),true);for(const [k,p] of sk)if(!prevStuck.has(k))toast(p.stuck.who,`${p.name}: takılmış olabilir`,p.stuck.t,true)}
+ if(prevWait&&!sampleMode){for(const [k,p] of wt)if(!prevWait.has(k))toast(p.waiting.who,TR('{name}: cevabını bekliyor',{name:p.name}),md(p.waiting.t),true);for(const [k,p] of sk)if(!prevStuck.has(k))toast(p.stuck.who,TR('{name}: takılmış olabilir',{name:p.name}),p.stuck.t,true)}
  prevWait=wt;prevStuck=sk;
  const a=st.activity;if(a){const mx=Math.max(1,...a.claude.map((c,i)=>c+a.codex[i]));
-  const td=st.today?(st.today.codex+st.today.claude)/1e6:0;document.getElementById('spark').innerHTML=`<span>Son 24 saat${td?' · bugün '+tok(td)+' token':''}</span>`+a.claude.map((c,i)=>`<i title="${23-i} saat önce: ${c} Claude, ${a.codex[i]} Codex"><b class="x" style="height:${a.codex[i]/mx*100}%"></b><b class="c" style="height:${c/mx*100}%"></b></i>`).join('')}
+  const td=st.today?(st.today.codex+st.today.claude)/1e6:0;document.getElementById('spark').innerHTML=`<span>${TR('Son 24 saat')}${td?TR(' · bugün {t} token',{t:tok(td)}):''}</span>`+a.claude.map((c,i)=>`<i title="${TR('{h} saat önce: {c} Claude, {x} Codex',{h:23-i,c,x:a.codex[i]})}"><b class="x" style="height:${a.codex[i]/mx*100}%"></b><b class="c" style="height:${c/mx*100}%"></b></i>`).join('')}
  const f=(st.feed||[]).slice(0,3);if(f.length&&!replay)document.getElementById('ticker').innerHTML=f.map(e=>`<div><time>${esc(ago(daysOf(e.d)))}</time><b style="color:${e.who==='claude'?CL:CX}">${e.who==='claude'?'Claude':'Codex'}</b> · ${esc(e.proj)} · ${esc(KIND[e.kind]||e.kind)}${e.t?': '+esc(md(e.t)):''}</div>`).join('');
  if(!fpsT0){fpsT0=performance.now()+1500;fpsN=0}
 }
 let bellOn=false;try{bellOn=localStorage.getItem('orrery-bell')==='1'&&Notification.permission==='granted'}catch(e){}
 const bell=document.getElementById('bell');const setBell=v=>{bellOn=v;bell.setAttribute('aria-pressed',v);try{localStorage.setItem('orrery-bell',v?'1':'0')}catch(e){}};setBell(bellOn);
-bell.addEventListener('click',async()=>{if(bellOn)return setBell(false);try{if(!('Notification' in window))throw 0;const r=await Notification.requestPermission();setBell(r==='granted');if(r!=='granted')toast('codex','Bildirim izni verilmedi','Tarayıcı ayarlarından açabilirsin')}catch(e){toast('codex','Masaüstü bildirimi burada çalışmıyor','Canlı sürümde (localhost) dene')}});
+bell.addEventListener('click',async()=>{if(bellOn)return setBell(false);try{if(!('Notification' in window))throw 0;const r=await Notification.requestPermission();setBell(r==='granted');if(r!=='granted')toast('codex',TR('Bildirim izni verilmedi'),TR('Tarayıcı ayarlarından açabilirsin'))}catch(e){toast('codex',TR('Masaüstü bildirimi burada çalışmıyor'),TR('Canlı sürümde (localhost) dene'))}});
 let hq=true;try{hq=localStorage.getItem('orrery-q')!=='low'}catch(e){}
-const qb=document.getElementById('qual');const setQ=(v,save)=>{hq=v;FX.setQuality(v);qb.setAttribute('aria-pressed',v);qb.textContent=v?'Yüksek kalite':'Hafif mod';if(save){autoQ=false;try{localStorage.setItem('orrery-q',v?'high':'low')}catch(e){}}};setQ(hq,false);
+const qb=document.getElementById('qual');const setQ=(v,save)=>{hq=v;FX.setQuality(v);qb.setAttribute('aria-pressed',v);qb.textContent=v?TR('Yüksek kalite'):TR('Hafif mod');if(save){autoQ=false;try{localStorage.setItem('orrery-q',v?'high':'low')}catch(e){}}};setQ(hq,false);
 qb.addEventListener('click',()=>setQ(!hq,true));
-det.addEventListener('click',async e=>{const tb=e.target.closest('[data-task]');if(tb&&sel){const q=document.getElementById('taskq');const prompt=(q&&q.value||'').trim();if(!prompt){toast('codex','Önce görevi yaz','');return}tb.disabled=true;
- try{const r=await fetch('api/task',{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({key:sel.p.id,prompt})});const tx=await r.text();if(!r.ok)throw new Error(tx);toast('codex',`Codex · ${sel.p.name}`,'görev gönderildi, birkaç saniye içinde gezegen canlanır');q.value=''}catch(err){toast('codex','Görev gönderilemedi',String(err.message||err),true)}tb.disabled=false;return}
- if(e.target.closest('[data-hidep]')&&sel){hidden.add(sel.p.name);saveHidden();select(null);layout();renderList();refit();toast('codex',sel?'':'Gezegen gizlendi','Soldaki listenin altındaki "Gizli projeler"den geri açabilirsin');return}
- const sb=e.target.closest('[data-sid]');if(sb){try{await navigator.clipboard.writeText(sb.dataset.sid);toast('codex','Oturum kimliği kopyalandı',sb.dataset.sid)}catch(err){toast('codex','Kopyalanamadı',sb.dataset.sid)}return}
+det.addEventListener('click',async e=>{const tb=e.target.closest('[data-task]');if(tb&&sel){const q=document.getElementById('taskq');const prompt=(q&&q.value||'').trim();if(!prompt){toast('codex',TR('Önce görevi yaz'),'');return}tb.disabled=true;
+ try{const r=await fetch('api/task',{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({key:sel.p.id,prompt})});const tx=await r.text();if(!r.ok)throw new Error(tx);toast('codex',`Codex · ${sel.p.name}`,TR('görev gönderildi, birkaç saniye içinde gezegen canlanır'));q.value=''}catch(err){toast('codex',TR('Görev gönderilemedi'),trSrv(String(err.message||err)),true)}tb.disabled=false;return}
+ if(e.target.closest('[data-hidep]')&&sel){hidden.add(sel.p.name);saveHidden();select(null);layout();renderList();refit();toast('codex',sel?'':TR('Gezegen gizlendi'),TR('Soldaki listenin altındaki "Gizli projeler"den geri açabilirsin'));return}
+ const sb=e.target.closest('[data-sid]');if(sb){try{await navigator.clipboard.writeText(sb.dataset.sid);toast('codex',TR('Oturum kimliği kopyalandı'),sb.dataset.sid)}catch(err){toast('codex',TR('Kopyalanamadı'),sb.dataset.sid)}return}
  const b=e.target.closest('[data-act]');if(!b||!sel)return;b.disabled=true;
  try{const r=await fetch('api/'+b.dataset.act,{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({key:sel.p.id})});if(!r.ok)throw new Error(await r.text());}
- catch(err){toast('codex','Açılamadı',String(err.message||err))}b.disabled=false});
-function fpsTick(){if(!fpsT0||!autoQ||!hq)return;const n=performance.now();if(n<fpsT0)return;fpsN++;if(n-fpsT0>4000){const fps=fpsN/((n-fpsT0)/1000);autoQ=false;if(fps<28){setQ(false,false);toast('codex','Görüntü hafif moda geçti',`saniyede ${Math.round(fps)} kare ölçüldü; alttan değiştirebilirsin`)}}}
+ catch(err){toast('codex',TR('Açılamadı'),String(err.message||err))}b.disabled=false});
+function fpsTick(){if(!fpsT0||!autoQ||!hq)return;const n=performance.now();if(n<fpsT0)return;fpsN++;if(n-fpsT0>4000){const fps=fpsN/((n-fpsT0)/1000);autoQ=false;if(fps<28){setQ(false,false);toast('codex',TR('Görüntü hafif moda geçti'),TR('saniyede {n} kare ölçüldü; alttan değiştirebilirsin',{n:Math.round(fps)}))}}}
 
 // ---- search, keyboard, hover tip
 let qs='';const qi=document.getElementById('q');
@@ -558,7 +736,7 @@ addEventListener('keydown',e=>{if(e.target===qi||e.ctrlKey||e.metaKey||e.altKey)
  else if(/^[1-9]$/.test(e.key)){const o=VIS().filter(match)[+e.key-1];if(o)select(o.p.id)}});
 const tip=document.getElementById('tip');
 function showTip(e){if(!hov||hov==='belt'||sel===hov){tip.style.opacity=0;return}const p=hov.p;
- tip.innerHTML=`<b>${esc(p.name)}</b><br>${p.waiting?'<span style="color:#ffd84d">● Cevabını bekliyor</span><br>':''}${p.stuck?`<span style="color:#ff7d6b">● Takılmış olabilir: ${esc(p.stuck.t)}</span><br>`:''}${p.live?`<span style="color:${p.live.who==='claude'?CL:CX}">● ${p.live.who==='claude'?'Claude':'Codex'} çalışıyor</span>`:`<span class="m">${esc(ago(p.days))}</span>`}<br><span class="m">${p.cl} Claude · ${p.cx} Codex${p.tok?` · ${tok(p.tok)} token`:''}</span>${p.agents.length?`<br><span class="m">${p.agents.length} alt ajan${p.agents.filter(a=>a.live).length?`, ${p.agents.filter(a=>a.live).length} tanesi çalışıyor`:''}</span>`:''}${p.git&&p.git.dirty?`<br><span style="color:#ffb04a">${p.git.dirty} commitlenmemiş değişiklik</span>`:''}`;
+ tip.innerHTML=`<b>${esc(p.name)}</b><br>${p.waiting?'<span style="color:#ffd84d">'+TR('● Cevabını bekliyor')+'</span><br>':''}${p.stuck?`<span style="color:#ff7d6b">${TR('● Takılmış olabilir: {t}',{t:esc(p.stuck.t)})}</span><br>`:''}${p.live?`<span style="color:${p.live.who==='claude'?CL:CX}">● ${TR('{who} çalışıyor',{who:p.live.who==='claude'?'Claude':'Codex'})}</span>`:`<span class="m">${esc(ago(p.days))}</span>`}<br><span class="m">${p.cl} Claude · ${p.cx} Codex${p.tok?` · ${tok(p.tok)} token`:''}</span>${p.agents.length?`<br><span class="m">${TR('{n} alt ajan',{n:p.agents.length})}${p.agents.filter(a=>a.live).length?`, ${TR('{n} tanesi çalışıyor',{n:p.agents.filter(a=>a.live).length})}`:''}</span>`:''}${p.git&&p.git.dirty?`<br><span style="color:#ffb04a">${TR('{n} commitlenmemiş değişiklik',{n:p.git.dirty})}</span>`:''}`;
  tip.style.left=Math.min(innerWidth-270,e.clientX+16)+'px';tip.style.top=(e.clientY+16)+'px';tip.style.opacity=1}
 cv.addEventListener('pointerleave',()=>{tip.style.opacity=0});
 
@@ -568,30 +746,30 @@ const rpEl=document.getElementById('rp'),rpb=document.getElementById('rpbtn'),rp
 function applyReplay(){if(!replay||!lastState)return;const T=replay.t,H=(lastState.history||[]);
  for(const o of B){let last=null,lastAny=null;for(const e of H){if(e[1]!==o.p.id)continue;const ts=Date.parse(e[0]);if(ts>T)break;lastAny=ts;if(ts>T-10*60000)last=e}
   o.p.live=last?{who:last[2],t:(KIND[last[3]]||last[3])+(last[4]?': '+md(last[4]):'')}:null;o.p.waiting=null;o.p.stuck=null;o.ship=o.p.live?(o.ship||{ang:0}):null}
- const d=new Date(T);rpt.textContent='Tekrar · '+d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+(replay.play?' ▶':'');
+ const d=new Date(T);rpt.textContent=TR('Tekrar · {t}',{t:d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'})})+(replay.play?' ▶':'');
  const near=H.filter(e=>Date.parse(e[0])<=T).slice(-3).reverse();
- document.getElementById('ticker').innerHTML=near.length?near.map(e=>{const p=B.find(b=>b.p.id===e[1]);return `<div><time>${esc(new Date(Date.parse(e[0])).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}))}</time><b style="color:${e[2]==='claude'?CL:CX}">${e[2]==='claude'?'Claude':'Codex'}</b> · ${esc(p?p.p.name:e[1])} · ${esc(KIND[e[3]]||e[3])}${e[4]?': '+esc(md(e[4])):''}</div>`}).join(''):'<div>Bu saatte hareket yok</div>'}
-function setReplay(on){if(on){replay={t:Date.now()-24*3600000,play:true};rpw.hidden=false;rpb.textContent='Canlı';rpb.setAttribute('aria-pressed','true');
+ document.getElementById('ticker').innerHTML=near.length?near.map(e=>{const p=B.find(b=>b.p.id===e[1]);return `<div><time>${esc(new Date(Date.parse(e[0])).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}))}</time><b style="color:${e[2]==='claude'?CL:CX}">${e[2]==='claude'?'Claude':'Codex'}</b> · ${esc(p?p.p.name:e[1])} · ${esc(KIND[e[3]]||e[3])}${e[4]?': '+esc(md(e[4])):''}</div>`}).join(''):'<div>'+TR('Bu saatte hareket yok')+'</div>'}
+function setReplay(on){if(on){replay={t:Date.now()-24*3600000,play:true};rpw.hidden=false;rpb.textContent=TR('Canlı');rpb.setAttribute('aria-pressed','true');
   clearInterval(rpTimer);rpTimer=setInterval(()=>{if(!replay||!replay.play)return;replay.t+=54000;if(replay.t>=Date.now()){replay.t=Date.now();replay.play=false}rpEl.value=1440-(Date.now()-replay.t)/60000;applyReplay()},100)}
- else{replay=null;clearInterval(rpTimer);rpw.hidden=true;rpb.textContent='Tekrar';rpb.setAttribute('aria-pressed','false');if(lastState)apply(lastState)}}
+ else{replay=null;clearInterval(rpTimer);rpw.hidden=true;rpb.textContent=TR('Tekrar');rpb.setAttribute('aria-pressed','false');if(lastState)apply(lastState)}}
 rpb.addEventListener('click',()=>setReplay(!replay));
 rpEl.addEventListener('input',()=>{if(!replay)return;replay.play=false;replay.t=Date.now()-(1440-rpEl.value)*60000;applyReplay()});
 // ---- weekly report
 const repEl=document.getElementById('rep');
-const fmtMin=m=>m>=60?`${Math.floor(m/60)} sa ${m%60} dk`:`${m} dk`;
-document.getElementById('repbtn').addEventListener('click',async()=>{repEl.classList.add('open');repEl.innerHTML='<p>Rapor hazırlanıyor…</p>';
+const fmtMin=m=>m>=60?TR('{h} sa {m} dk',{h:Math.floor(m/60),m:m%60}):TR('{m} dk',{m});
+document.getElementById('repbtn').addEventListener('click',async()=>{repEl.classList.add('open');repEl.innerHTML='<p>'+TR('Rapor hazırlanıyor…')+'</p>';
  try{const r=await fetch('api/report');if(!r.ok)throw 0;const R=await r.json();const mx=Math.max(1,...R.rows.map(x=>x.minutes));
-  const md=['| Proje | Aktif süre | İstek | Biten görev | Soru | Düzenleme | Commit | Token |','|---|---|---|---|---|---|---|---|',...R.rows.map(x=>`| ${x.name} | ${fmtMin(x.minutes)} | ${x.prompts} | ${x.done} | ${x.ask} | ${x.edits+x.claude_files} | ${x.commits??'-'} | ${tok(x.tokens/1e6)} |`)].join('\n');
-  repEl.innerHTML=`<button class="x" aria-label="Kapat" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent">×</button><h2>Son 7 gün</h2><p class="meta">${esc(new Date(R.from).toLocaleDateString('tr-TR'))} – ${esc(new Date(R.to).toLocaleDateString('tr-TR'))} · aktif süre, ajan kayıtlarının 10 dakikalık dilimlerinden hesaplanır</p>
-  <table><thead><tr><th>Proje</th><th>Aktif süre</th><th>İstek</th><th>Biten görev</th><th>Soru</th><th>Düzenleme</th><th>Commit</th><th>Token</th></tr></thead><tbody>${R.rows.map(x=>`<tr><td>${esc(x.name)}<div class="rbar" style="width:${x.minutes/mx*100}%"></div></td><td>${fmtMin(x.minutes)}</td><td>${x.prompts}</td><td>${x.done}</td><td>${x.ask}</td><td>${x.edits+x.claude_files}</td><td>${x.commits??'–'}</td><td>${tok(x.tokens/1e6)}</td></tr>`).join('')||'<tr><td colspan="8">Bu hafta kayıt yok</td></tr>'}</tbody></table>
-  <p><button class="chip" id="repcopy">Markdown olarak kopyala</button></p>`;
-  repEl.querySelector('#repcopy').onclick=async()=>{try{await navigator.clipboard.writeText(md);toast('codex','Rapor kopyalandı','')}catch(e){toast('codex','Kopyalanamadı','')}}}
- catch(e){repEl.innerHTML='<button class="x" aria-label="Kapat" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent">×</button><h2>Haftalık rapor</h2><p class="meta">Rapor sadece bilgisayarındaki canlı sürümde (start.bat) çalışır.</p>'}
+  const md=['| '+['Proje','Aktif süre','İstek','Biten görev','Soru','Düzenleme'].map(h=>TR(h)).join(' | ')+' | Commit | Token |','|---|---|---|---|---|---|---|---|',...R.rows.map(x=>`| ${x.name} | ${fmtMin(x.minutes)} | ${x.prompts} | ${x.done} | ${x.ask} | ${x.edits+x.claude_files} | ${x.commits??'-'} | ${tok(x.tokens/1e6)} |`)].join('\n');
+  repEl.innerHTML=`<button class="x" aria-label="${TR('Kapat')}" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent">×</button><h2>${TR('Son 7 gün')}</h2><p class="meta">${esc(new Date(R.from).toLocaleDateString(LOC))} – ${esc(new Date(R.to).toLocaleDateString(LOC))} · ${TR('aktif süre, ajan kayıtlarının 10 dakikalık dilimlerinden hesaplanır')}</p>
+  <table><thead><tr>${['Proje','Aktif süre','İstek','Biten görev','Soru','Düzenleme'].map(h=>`<th>${TR(h)}</th>`).join('')}<th>Commit</th><th>Token</th></tr></thead><tbody>${R.rows.map(x=>`<tr><td>${esc(x.name)}<div class="rbar" style="width:${x.minutes/mx*100}%"></div></td><td>${fmtMin(x.minutes)}</td><td>${x.prompts}</td><td>${x.done}</td><td>${x.ask}</td><td>${x.edits+x.claude_files}</td><td>${x.commits??'–'}</td><td>${tok(x.tokens/1e6)}</td></tr>`).join('')||'<tr><td colspan="8">'+TR('Bu hafta kayıt yok')+'</td></tr>'}</tbody></table>
+  <p><button class="chip" id="repcopy">${TR('Markdown olarak kopyala')}</button></p>`;
+  repEl.querySelector('#repcopy').onclick=async()=>{try{await navigator.clipboard.writeText(md);toast('codex',TR('Rapor kopyalandı'),'')}catch(e){toast('codex',TR('Kopyalanamadı'),'')}}}
+ catch(e){repEl.innerHTML='<button class="x" aria-label="'+TR('Kapat')+'" style="position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent">×</button><h2>'+TR('Haftalık rapor')+'</h2><p class="meta">'+TR('Rapor sadece bilgisayarındaki canlı sürümde (start.bat) çalışır.')+'</p>'}
  repEl.querySelector('.x').onclick=()=>repEl.classList.remove('open')});
 addEventListener('keydown',e=>{if(e.key==='Escape')repEl.classList.remove('open')});
 let first=true;
-async function poll(){try{const r=await fetch('api/state',{cache:'no-store'});const st=await r.json();apply(st);if(first){first=false;const l=document.getElementById('loading');if(l)l.remove();Object.assign(want,home())}}
- catch(e){if(!lastOk&&window.SAMPLE){sampleMode=true;apply(window.SAMPLE);const l=document.getElementById('loading');if(l)l.remove();if(first){first=false;Object.assign(want,home())}document.getElementById('upd').textContent='Örnek veri. Canlı sürüm: proje\\orrery\\start.bat';return}document.getElementById('upd').textContent='Sunucuya ulaşılamıyor. start.bat penceresi açık mı?'}setTimeout(poll,3000)}
+async function poll(){try{const r=await fetch('api/state',{cache:'no-store'});const st=trSrv(await r.json());apply(st);if(first){first=false;const l=document.getElementById('loading');if(l)l.remove();Object.assign(want,home())}}
+ catch(e){if(!lastOk&&window.SAMPLE){sampleMode=true;apply(trSrv(window.SAMPLE));const l=document.getElementById('loading');if(l)l.remove();if(first){first=false;Object.assign(want,home())}document.getElementById('upd').textContent=TR('Örnek veri. Canlı sürüm: start.bat');return}document.getElementById('upd').textContent=TR('Sunucuya ulaşılamıyor. start.bat penceresi açık mı?')}setTimeout(poll,3000)}
 ready=true;frame();poll();
 }
 

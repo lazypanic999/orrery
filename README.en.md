@@ -20,6 +20,9 @@ Orrery reads the session logs that coding agents already write on your machine, 
 - **Start a task** – send a prompt to `codex exec` in a project folder from the panel
 - WebGL renderer (three.js) with shader planets, volumetric beams and bloom; automatic low-quality mode on slow machines
 
+## Languages
+The interface is available in English, Turkish, German, Spanish and French. Pick one from the selector in the left panel; the choice is remembered. On first launch the browser language is used.
+
 ## Run
 Requires Python 3.9+ (standard library only).
 ```

@@ -19,6 +19,9 @@ Sunucu dosyası (`server.py`) değişirse pencereyi kapatıp yeniden aç. Sadece
 - **Bildirim:** ajan başlayınca ya da bitirince üstte bildirim çıkar. "Masaüstü bildirimi" ile Windows bildirimi de alırsın.
 - **Gezegen paneli:** git durumu (dal, commitlenmemiş değişiklik, gönderilmemiş commit), oturumlar (tıklayınca kimliği kopyalanır), en çok düzenlenen klasörler, zaman çizelgesi, "Klasörü aç" ve "VS Code'da aç".
 
+## Dil
+Arayüz Türkçe, İngilizce, Almanca, İspanyolca ve Fransızca. Sol paneldeki seçiciden değiştirilir, seçim tarayıcıda hatırlanır. İlk açılışta tarayıcının dili kullanılır.
+
 ## Kısayollar
 `/` arama · `1`-`9` listedeki projeyi aç · `Esc` kapat · gezegeni sürükleyip istediğin yere koy.
 
