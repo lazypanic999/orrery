@@ -1,61 +1,72 @@
 # Orrery
 
-Claude ve Codex ile geliştirdiğin projeleri canlı bir güneş sistemi olarak gösterir.
+**A live solar-system view of your AI coding agents.** Every project is a planet, Codex and Claude sessions are moons, sub-agents orbit as drones, and light flows from you (the sun) to whatever an agent is working on right now.
 
 [![Orrery demo](docs/screenshot.jpg)](docs/demo.mp4)
 
-▶ [Demo videosunu izle (66 sn)](docs/demo.mp4) · [English](README.en.md)
+▶ [Watch the demo video (66 s)](docs/demo.mp4) · [Türkçe](README.tr.md)
 
-## Çalıştırma
-`start.bat` dosyasına çift tıkla. Tarayıcıda http://localhost:4747 açılır. Siyah pencere açık kaldığı sürece harita canlıdır.
-Sunucu dosyası (`server.py`) değişirse pencereyi kapatıp yeniden aç. Sadece sayfa değiştiyse yenilemek yeter.
+Orrery reads the session logs that coding agents already write on your machine. There is nothing to install in your projects, and nothing leaves your computer.
 
-## Ne görüyorsun
-- **Güneş (Sen) ve gezegenler:** her proje bir gezegen. Son çalıştığın içte, eskiler dışta.
-- **Akış:** sadece şu an ajanın çalıştığı projelere güneşten parçacık ve ışık akar. Turuncu Claude, mavi Codex.
-- **Token diski:** gezegenin etrafında dönen parçacıklar o projede harcanan tokenler.
-- **Uydular:** oturumlar. **Gemi:** şu an çalışan ajan.
-- **Alt şerit:** son 24 saatin hareketi, bugünkü token ve son olaylar.
-- **Bildirim:** ajan başlayınca ya da bitirince üstte bildirim çıkar. "Masaüstü bildirimi" ile Windows bildirimi de alırsın.
-- **Gezegen paneli:** git durumu (dal, commitlenmemiş değişiklik, gönderilmemiş commit), oturumlar (tıklayınca kimliği kopyalanır), en çok düzenlenen klasörler, zaman çizelgesi, "Klasörü aç" ve "VS Code'da aç".
+## Quick start
+Requires Python 3.9+ (standard library only, no `pip install`).
 
-## Dil
-Arayüz Türkçe, İngilizce, Almanca, İspanyolca ve Fransızca. Sol paneldeki seçiciden değiştirilir, seçim tarayıcıda hatırlanır. İlk açılışta tarayıcının dili kullanılır.
+```
+python server.py            # opens http://localhost:4747
+```
 
-## Kısayollar
-`/` arama · `1`-`9` listedeki projeyi aç · `Esc` kapat · gezegeni sürükleyip istediğin yere koy.
+On Windows you can double-click `start.bat` instead. The map stays live as long as the console window is open. If `server.py` changes, restart it; if only the page changed, a refresh is enough.
 
-## Veri nereden geliyor
-- **Codex:** `%USERPROFILE%\.codex\sessions` altındaki oturum logları. Birkaç saniyede bir, sadece yeni satırlar okunur.
-- **Claude Code:** `%USERPROFILE%\.claude\projects` varsa oradaki loglar.
-- **claude.ai sohbetleri:** bu loglara erişilemediği için `claude_chats.json` içinde elle eşlendi.
+## What you see
+- **The sun (you) and the planets:** every project is a planet. Recently active projects sit closer to the sun.
+- **Light beams:** particles and light flow from the sun only to projects an agent is working on right now. Orange is Claude, blue is Codex. Drag a planet and the beam scatters like a cloud, then forms again.
+- **Token disk:** the particles orbiting a planet are the tokens spent on that project.
+- **Moons and ships:** moons are sessions, the ship is the agent running right now.
+- **The sun reacts:** it gets more active the more agents are working, and sends out a shockwave in the agent's color on every new event.
+- **Bottom bar:** activity over the last 24 hours, today's tokens and the latest events.
+- **Project panel:** git status (branch, uncommitted changes, unpushed commits), open PRs and CI, sessions (click to copy the session ID), sub-agents, recently changed files, most edited folders, timeline, plus "Open folder" and "Open in VS Code".
 
-Loglar sadece okunur, hiçbir şey değiştirilmez ve hiçbir yere gönderilmez. Sunucu sadece bu bilgisayardan (127.0.0.1) erişilebilir.
+## Features
+- **Needs your answer:** when Codex stops to ask you something, the planet flashes with yellow rings, the list says "waiting for you" and you get a notification (a Windows notification too if "Notify" is on).
+- **Stuck detection:** a running task is flagged with a dashed red ring if there have been no log entries for 8 minutes, no file changes for 25 minutes, or 8+ failing commands.
+- **Sub-agents:** Codex `thread_spawn` sub-agents and Claude Code sub-agents orbit their parent project with their names and roles.
+- **File-change attribution:** project folders are watched, and edits Codex did not make are shown separately as "Claude or you". This is how work done through claude.ai chats shows up.
+- **Day replay:** "Replay" plays back the last 24 hours. Use the slider to jump to any time.
+- **Weekly report:** active time, requests, finished tasks, edits, commits and tokens per project for the last 7 days. Can be copied as Markdown.
+- **GitHub:** if the `gh` CLI is installed and signed in, open PRs and the latest CI result appear in the panel.
+- **Give Codex a task:** a prompt typed into the panel starts `codex exec --full-auto` in that project's folder. Requires the Codex CLI (`npm i -g @openai/codex`, then `codex login`). Output is written to `~/.orrery/tasks`.
+- **Choose planets:** pick which projects appear on the map from the left panel.
+- **Languages:** English, Turkish, German, Spanish and French. Switch from the selector in the left panel; the choice is remembered. On first launch the browser language is used.
 
-## Ayarlar
-- `projects.json`: klasör adlarını proje adlarına eşler. Yanlış gruplanan bir proje varsa buraya ekle.
-- `claude_chats.json`: claude.ai sohbetlerinin hangi projeye ait olduğu. `paths` ile sohbet projelerine klasör verebilirsin.
-- `zst_cache.json`: Codex'in sıkıştırdığı eski oturumların özeti (otomatik).
-- Görseller WebGL ile çizilir (`fx.js`, `vendor/` içinde Three.js). Kasarsa alttan "Kalite: hafif" seç.
+## Keyboard
+`/` search · `1`-`9` open a project from the list · `Esc` close · drag planets anywhere you like.
 
-## Yeni özellikler
-- **Cevap bekliyor:** Codex sana soru sorup durduğunda gezegen sarı halkalarla yanıp söner, listede "cevap bekliyor" yazar ve bildirim gelir ("Bildirim" açıksa Windows bildirimi de).
-- **Takıldı mı:** görev sürüyor ama 8 dakikadır kayıt yoksa, 25 dakikadır dosya değişmediyse ya da 8+ komut hata verdiyse gezegen kırmızı kesikli halkayla işaretlenir.
-- **Alt ajanlar:** Codex'in açtığı alt ajanlar gezegenin etrafında adlarıyla döner.
-- **Tekrar:** alttaki "Tekrar" son 24 saati baştan oynatır; kaydırıcıyla istediğin saate gidebilirsin.
-- **Rapor:** son 7 günün proje bazında aktif süresi, istek, biten görev, düzenleme, commit ve tokeni. Markdown olarak kopyalanabilir.
-- **GitHub:** `gh` kuruluysa açık PR'lar ve CI sonucu panelde görünür.
-- **Codex'e görev ver:** paneldeki kutuya yazdığın görev o klasörde `codex exec --full-auto` ile başlar (Codex CLI gerekir: `npm i -g @openai/codex`, sonra `codex login`). Çıktılar `%USERPROFILE%\.orrery\tasks` içine yazılır.
-- **Gezegenleri seç:** sol paneldeki düğmeyle haritada hangi projelerin görüneceğini seçersin.
+## Data sources
+| Source | Path |
+| --- | --- |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl(.zst)` |
+| Claude Code | `~/.claude/projects/*/*.jsonl` and `*/subagents/*.jsonl` |
+| claude.ai chats | not stored locally, so they are mapped by hand in `claude_chats.json` |
 
-## Arka planda otomatik başlatma
-- `otomatik_baslat_ac.bat`: Orrery'yi şimdi ve her açılışta pencere açmadan başlatır. Haritaya tarayıcıdan http://localhost:4747 ile girersin.
-- `otomatik_baslat_kapat.bat`: otomatik başlatmayı kapatır.
-- `durdur.bat`: arka planda çalışan Orrery'yi durdurur.
-- `start.bat`: Orrery zaten çalışıyorsa sadece tarayıcıyı açar.
+Logs are only read: nothing is modified and nothing is sent anywhere. New lines are read incrementally every few seconds. The server binds to `127.0.0.1` only, and actions that open folders or start tasks require a custom header, so other websites cannot trigger them.
 
-## Açık kaynak
-İngilizce açıklama `README.en.md` içinde, lisans MIT. Kişisel dosyalar (`projects.json`, `claude_chats.json`, `zst_cache.json`) `.gitignore` ile dışarıda tutulur; istersen bunları `%USERPROFILE%\.orrery\` klasörüne taşıyabilirsin, Orrery önce oraya bakar.
+## Configuration
+Personal settings are read from `~/.orrery/` first, then from the program folder. Start from the `*.example.json` files:
 
-## Demo videosundaki sesler
-Hepsi CC0: efektler [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit), müzik John Bartmann, "Galaxies on Fire".
+- `projects.json`: maps folder names to project names. Add an entry if a project is grouped wrongly.
+- `claude_chats.json`: which project each claude.ai chat belongs to. Use `paths` to give chat-only projects a folder.
+- `zst_cache.json`: summaries of old sessions that Codex has compressed (created automatically).
+
+These files are in `.gitignore`. Rendering uses WebGL (`fx.js`, with three.js in `vendor/`). If it stutters, switch to light mode from the bottom bar; slow machines switch automatically.
+
+## Run in the background (Windows)
+- `otomatik_baslat_ac.bat`: starts Orrery now and on every login, without a window. Open the map at http://localhost:4747.
+- `otomatik_baslat_kapat.bat`: turns autostart off.
+- `durdur.bat`: stops the background Orrery.
+- `start.bat`: if Orrery is already running, it only opens the browser.
+
+## Demo video sounds
+All CC0: sound effects from [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit), music "Galaxies on Fire" by John Bartmann.
+
+## License
+MIT
