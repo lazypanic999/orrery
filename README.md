@@ -1,0 +1,58 @@
+# Orrery
+
+Claude ve Codex ile geliştirdiğin projeleri canlı bir güneş sistemi olarak gösterir.
+
+[![Orrery demo](docs/screenshot.jpg)](docs/demo.mp4)
+
+▶ [Demo videosunu izle (66 sn)](docs/demo.mp4) · [English](README.en.md)
+
+## Çalıştırma
+`start.bat` dosyasına çift tıkla. Tarayıcıda http://localhost:4747 açılır. Siyah pencere açık kaldığı sürece harita canlıdır.
+Sunucu dosyası (`server.py`) değişirse pencereyi kapatıp yeniden aç. Sadece sayfa değiştiyse yenilemek yeter.
+
+## Ne görüyorsun
+- **Güneş (Sen) ve gezegenler:** her proje bir gezegen. Son çalıştığın içte, eskiler dışta.
+- **Akış:** sadece şu an ajanın çalıştığı projelere güneşten parçacık ve ışık akar. Turuncu Claude, mavi Codex.
+- **Token diski:** gezegenin etrafında dönen parçacıklar o projede harcanan tokenler.
+- **Uydular:** oturumlar. **Gemi:** şu an çalışan ajan.
+- **Alt şerit:** son 24 saatin hareketi, bugünkü token ve son olaylar.
+- **Bildirim:** ajan başlayınca ya da bitirince üstte bildirim çıkar. "Masaüstü bildirimi" ile Windows bildirimi de alırsın.
+- **Gezegen paneli:** git durumu (dal, commitlenmemiş değişiklik, gönderilmemiş commit), oturumlar (tıklayınca kimliği kopyalanır), en çok düzenlenen klasörler, zaman çizelgesi, "Klasörü aç" ve "VS Code'da aç".
+
+## Kısayollar
+`/` arama · `1`-`9` listedeki projeyi aç · `Esc` kapat · gezegeni sürükleyip istediğin yere koy.
+
+## Veri nereden geliyor
+- **Codex:** `%USERPROFILE%\.codex\sessions` altındaki oturum logları. Birkaç saniyede bir, sadece yeni satırlar okunur.
+- **Claude Code:** `%USERPROFILE%\.claude\projects` varsa oradaki loglar.
+- **claude.ai sohbetleri:** bu loglara erişilemediği için `claude_chats.json` içinde elle eşlendi.
+
+Loglar sadece okunur, hiçbir şey değiştirilmez ve hiçbir yere gönderilmez. Sunucu sadece bu bilgisayardan (127.0.0.1) erişilebilir.
+
+## Ayarlar
+- `projects.json`: klasör adlarını proje adlarına eşler. Yanlış gruplanan bir proje varsa buraya ekle.
+- `claude_chats.json`: claude.ai sohbetlerinin hangi projeye ait olduğu. `paths` ile sohbet projelerine klasör verebilirsin.
+- `zst_cache.json`: Codex'in sıkıştırdığı eski oturumların özeti (otomatik).
+- Görseller WebGL ile çizilir (`fx.js`, `vendor/` içinde Three.js). Kasarsa alttan "Kalite: hafif" seç.
+
+## Yeni özellikler
+- **Cevap bekliyor:** Codex sana soru sorup durduğunda gezegen sarı halkalarla yanıp söner, listede "cevap bekliyor" yazar ve bildirim gelir ("Bildirim" açıksa Windows bildirimi de).
+- **Takıldı mı:** görev sürüyor ama 8 dakikadır kayıt yoksa, 25 dakikadır dosya değişmediyse ya da 8+ komut hata verdiyse gezegen kırmızı kesikli halkayla işaretlenir.
+- **Alt ajanlar:** Codex'in açtığı alt ajanlar gezegenin etrafında adlarıyla döner.
+- **Tekrar:** alttaki "Tekrar" son 24 saati baştan oynatır; kaydırıcıyla istediğin saate gidebilirsin.
+- **Rapor:** son 7 günün proje bazında aktif süresi, istek, biten görev, düzenleme, commit ve tokeni. Markdown olarak kopyalanabilir.
+- **GitHub:** `gh` kuruluysa açık PR'lar ve CI sonucu panelde görünür.
+- **Codex'e görev ver:** paneldeki kutuya yazdığın görev o klasörde `codex exec --full-auto` ile başlar (Codex CLI gerekir: `npm i -g @openai/codex`, sonra `codex login`). Çıktılar `%USERPROFILE%\.orrery\tasks` içine yazılır.
+- **Gezegenleri seç:** sol paneldeki düğmeyle haritada hangi projelerin görüneceğini seçersin.
+
+## Arka planda otomatik başlatma
+- `otomatik_baslat_ac.bat`: Orrery'yi şimdi ve her açılışta pencere açmadan başlatır. Haritaya tarayıcıdan http://localhost:4747 ile girersin.
+- `otomatik_baslat_kapat.bat`: otomatik başlatmayı kapatır.
+- `durdur.bat`: arka planda çalışan Orrery'yi durdurur.
+- `start.bat`: Orrery zaten çalışıyorsa sadece tarayıcıyı açar.
+
+## Açık kaynak
+İngilizce açıklama `README.en.md` içinde, lisans MIT. Kişisel dosyalar (`projects.json`, `claude_chats.json`, `zst_cache.json`) `.gitignore` ile dışarıda tutulur; istersen bunları `%USERPROFILE%\.orrery\` klasörüne taşıyabilirsin, Orrery önce oraya bakar.
+
+## Demo videosundaki sesler
+Hepsi CC0: efektler [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit), müzik John Bartmann, "Galaxies on Fire".

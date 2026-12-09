@@ -1,0 +1,8 @@
+{
+ "_note": "Copy to ~/.orrery/projects.json. Maps folder names (or 'cwd:' path fragments) to project names.",
+ "aliases": {
+  "my-api": "My API",
+  "cwd:Documents\\Codex\\2026-01-01\\some-thread": "Side project"
+ },
+ "min_edits_for_planet": 50
+}

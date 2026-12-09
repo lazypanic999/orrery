@@ -1,0 +1,8 @@
+# personal data – never commit
+projects.json
+claude_chats.json
+zst_cache.json
+_ornek_state.json
+CODEX_BRIEF.md
+__pycache__/
+*.log

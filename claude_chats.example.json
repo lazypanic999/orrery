@@ -1,0 +1,10 @@
+{
+ "_note": "Copy to ~/.orrery/claude_chats.json. claude.ai chats are not stored locally, so map them by hand (UTC time, title). 'paths' gives chat-only projects a folder.",
+ "projects": {
+  "My API": [["2026-01-02T10:30", "Design the auth flow"]]
+ },
+ "paths": {
+  "My API": "C:\\Users\\me\\code\\my-api"
+ },
+ "belt": [["2026-01-03T09:00", "One-off question"]]
+}
