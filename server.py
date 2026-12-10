@@ -1,4 +1,4 @@
-"""Orrery: Claude + Codex projelerini canlı gezegen haritası olarak gösteren yerel sunucu.
+"""Orrery: Claude, Codex ve Gemini projelerini canlı gezegen haritası olarak gösteren yerel sunucu.
 
 Çalıştırma:  python server.py      (ya da start.bat'a çift tıkla)
 Adres:       http://localhost:4747
@@ -6,6 +6,11 @@ Adres:       http://localhost:4747
 Sadece Python standart kütüphanesi kullanır. Logları yalnızca okur, hiçbir şeyi değiştirmez.
 """
 import glob
+import hashlib
+import sqlite3
+import tempfile
+import urllib.parse
+import urllib.request
 import json
 import os
 import re
@@ -22,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("ORRERY_PORT", "4747"))
 CODEX_HOME = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
 CLAUDE_HOME = os.environ.get("CLAUDE_HOME") or os.path.expanduser("~/.claude")
+GEMINI_HOME = os.environ.get("GEMINI_HOME") or os.path.expanduser("~/.gemini")
 USER_DIR = os.environ.get("ORRERY_HOME") or os.path.expanduser("~/.orrery")
 
 
@@ -307,6 +313,175 @@ def decompress_lines(path):
     proc.wait()
 
 
+# ---------------------------------------------------------------- Gemini (Antigravity + Gemini CLI)
+FRAC_RE = re.compile(r"(\.\d{6})\d+")
+
+
+def gem_time(v):
+    """Antigravity zamanını ('2026-11-21 01:24:16.2831367+00:00') Codex'teki biçime çevirir."""
+    if not v or str(v).startswith("0001-"):
+        return None
+    t = FRAC_RE.sub(r"\1", str(v).strip().replace(" ", "T", 1))
+    try:
+        d = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def uri_to_path(u):
+    u = urllib.parse.unquote(u or "")
+    if u.startswith("file://"):
+        u = u[7:]
+    if re.match(r"^/[A-Za-z]:", u):
+        u = u[1:]
+    return os.path.normpath(u) if u else None
+
+
+def _sqlite_rows(path, sql):
+    """Antigravity açıkken de okunabilsin diye salt okunur açar; olmazsa kopyasını okur."""
+    try:
+        con = sqlite3.connect("file:" + urllib.request.pathname2url(path) + "?mode=ro", uri=True, timeout=2)
+        try:
+            return con.execute(sql).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        tmp = tempfile.mkdtemp(prefix="orrery-")
+        try:
+            dst = os.path.join(tmp, "s.db")
+            shutil.copy2(path, dst)
+            for ext in ("-wal", "-shm"):
+                if os.path.exists(path + ext):
+                    shutil.copy2(path + ext, dst + ext)
+            con = sqlite3.connect(dst)
+            try:
+                return con.execute(sql).fetchall()
+            finally:
+                con.close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+AG_COLS = ("conversation_id", "title", "preview", "step_count", "last_modified_time", "workspace_uris", "status",
+           "source", "agent_name", "parent_conversation_id", "not_fully_idle", "killed", "last_user_input_time")
+
+
+def antigravity_sessions(db):
+    """Antigravity'nin konuşma özet tablosundan oturum özetleri üretir (IDE ve CLI)."""
+    rows = _sqlite_rows(db, "select " + ",".join(AG_COLS) + " from conversation_summaries")
+    out = []
+    for r in rows:
+        d = dict(zip(AG_COLS, r))
+        last = gem_time(d["last_modified_time"])
+        if not last:
+            continue
+        s = Session("gemini", db + "#" + d["conversation_id"])
+        s.sid = d["conversation_id"]
+        try:
+            uris = json.loads(d["workspace_uris"] or "[]")
+        except ValueError:
+            uris = []
+        s.cwd = uri_to_path(uris[0]) if uris else None
+        title = (d["title"] or "").strip() or (d["preview"] or "").strip().split("\n")[0][:120]
+        s.prompt = s.last_prompt = title or None
+        s.turns = int(d["step_count"] or 0)
+        status = (d["status"] or "").upper()
+        killed = str(d["killed"]) in ("1", "True", "true")
+        s.running = not killed and (("RUNNING" in status) or str(d["not_fully_idle"]) in ("1", "True", "true"))
+        if d["parent_conversation_id"]:
+            s.parent = d["parent_conversation_id"]
+            s.nick = d["agent_name"] or "alt ajan"
+            s.role = d["agent_name"] or ""
+        asked = gem_time(d["last_user_input_time"])
+        if asked and asked <= last:
+            s.first = s.last = asked
+            s._ev("prompt", title)
+        s._stamp(last)
+        if not s.running and last != asked:
+            s._ev("stop" if killed else "done", title)
+        if any(w in status for w in ("WAIT", "INPUT", "APPROV", "USER")):
+            s.waiting = last
+        s.first = s.first or last
+        out.append(s)
+    return out
+
+
+def _gem_text(c):
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return " ".join(_gem_text(x) for x in c)
+    if isinstance(c, dict):
+        return c.get("text") or ""
+    return ""
+
+
+def gemini_cli_session(path, cwd):
+    """Gemini CLI oturum dosyası (~/.gemini/tmp/<proje>/chats/session-*.json ya da .jsonl)."""
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    try:
+        doc = json.loads(raw)
+        msgs = (doc.get("messages") or []) if isinstance(doc, dict) else (doc if isinstance(doc, list) else [])
+        meta = doc if isinstance(doc, dict) else {}
+    except ValueError:
+        meta, msgs = {}, []
+        for ln in raw.splitlines():
+            try:
+                x = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(x, dict) and ("type" in x or "role" in x):
+                msgs.append(x)
+            elif isinstance(x, dict):
+                meta.update(x)
+    s = Session("gemini", path)
+    s.sid = meta.get("sessionId") or os.path.splitext(os.path.basename(path))[0]
+    s.cwd = cwd
+    for m in msgs:
+        if not isinstance(m, dict):
+            continue
+        ts = gem_time(m.get("timestamp"))
+        s._stamp(ts)
+        kind = (m.get("type") or m.get("role") or "").lower()
+        tk = m.get("tokens") or {}
+        if isinstance(tk, dict):
+            s.tokens += int(tk.get("total") or (tk.get("input") or 0) + (tk.get("output") or 0) or 0)
+        if kind == "user":
+            txt = _gem_text(m.get("content")).strip()
+            if txt:
+                s.turns += 1
+                s.prompt = s.prompt or txt[:200]
+                s.last_prompt = txt[:200]
+                s._ev("prompt", txt)
+        for tc in m.get("toolCalls") or []:
+            if not isinstance(tc, dict):
+                continue
+            a = tc.get("args") or {}
+            fp = a.get("file_path") or a.get("absolute_path") or a.get("path")
+            if fp and (tc.get("name") or "") in ("write_file", "replace", "edit", "edit_file", "write"):
+                s.touched[fp] = s.touched.get(fp, 0) + 1
+        s._mark()
+    s.first = s.first or gem_time(meta.get("startTime"))
+    s.last = s.last or gem_time(meta.get("lastUpdated"))
+    return s if s.last else None
+
+
+def gemini_cwd_map(known_cwds):
+    """Gemini CLI klasör adlarını (proje adı ya da yolun SHA-256 özeti) proje yoluna çevirir."""
+    m = {}
+    pj = load_json(os.path.join(GEMINI_HOME, "projects.json"), {})
+    for pth, slug in (pj.get("projects") or {}).items():
+        m[slug] = pth
+    for c in known_cwds:
+        for v in {c, c.rstrip("\\/"), os.path.normpath(c)}:
+            m.setdefault(hashlib.sha256(v.encode("utf-8")).hexdigest(), c)
+    return m
+
+
 # ---------------------------------------------------------------- scanner
 class Scanner:
     def __init__(self):
@@ -316,6 +491,7 @@ class Scanner:
         self.lock = threading.Lock()
         self.state = None
         self.state_at = 0
+        self.gem = {}           # kaynak dosya -> (damga, [Session])
 
     def _zst(self, path):
         rel = os.path.relpath(path, CODEX_HOME).replace("\\", "/")
@@ -363,9 +539,42 @@ class Scanner:
             except OSError:
                 # Codex bir oturumu açarken .zst dosyasını silip .jsonl yazabiliyor; bir sonraki taramada düzelir
                 seen.discard(f)
+        try:
+            self._scan_gemini(seen)
+        except Exception as e:  # Gemini okunamazsa diğer ajanlar etkilenmesin
+            print("gemini okuma hatasi:", e)
         for f in list(self.sessions):
             if f not in seen:
                 del self.sessions[f]
+
+    def _scan_gemini(self, seen):
+        srcs = []
+        for sub in ("antigravity", "antigravity-cli"):
+            db = os.path.join(GEMINI_HOME, sub, "conversation_summaries.db")
+            if os.path.exists(db):
+                srcs.append(("ag", db))
+        cli = glob.glob(os.path.join(GEMINI_HOME, "tmp", "*", "chats", "session-*.json")) + \
+            glob.glob(os.path.join(GEMINI_HOME, "tmp", "*", "chats", "session-*.jsonl"))
+        srcs += [("cli", f) for f in cli]
+        cmap = gemini_cwd_map({s.cwd for s in self.sessions.values() if s.cwd and s.agent != "gemini"}) if cli else {}
+        for kind, f in srcs:
+            stamp = tuple(os.path.getmtime(f + x) if os.path.exists(f + x) else 0 for x in ("", "-wal"))
+            old = self.gem.get(f)
+            if not old or old[0] != stamp:
+                try:
+                    if kind == "ag":
+                        lst = antigravity_sessions(f)
+                    else:
+                        slot = os.path.basename(os.path.dirname(os.path.dirname(f)))
+                        one = gemini_cli_session(f, cmap.get(slot))
+                        lst = [one] if one else []
+                except Exception as e:
+                    print("gemini dosyasi okunamadi:", f, e)
+                    lst = old[1] if old else []
+                self.gem[f] = old = (stamp, lst)
+            for s in old[1]:
+                self.sessions[s.path] = s
+                seen.add(s.path)
 
     def save_cache(self):
         try:
@@ -466,6 +675,8 @@ def attach_changes(state, sessions):
         for fp in s.touched:
             k = os.path.normcase(os.path.normpath(fp if os.path.isabs(fp) else os.path.join(s.cwd or "", fp)))
             spans.setdefault(k, []).append((a, b))
+    gspans = [(os.path.normcase(os.path.normpath(s.cwd)), iso_to_ts(s.first) - 60, iso_to_ts(s.last) + 120)
+              for s in sessions if s.agent == "gemini" and s.cwd and s.last and s.first]
     dirs = [p["cwd"] for p in state["projects"] if p.get("cwd") and os.path.isdir(p["cwd"])]
     WATCH.scan(dirs)
     nowh = int(now // 3600)
@@ -478,7 +689,8 @@ def attach_changes(state, sessions):
         out = []
         for m, rel in reversed(ch[-120:]):
             k = os.path.normcase(os.path.normpath(os.path.join(d, rel)))
-            who = "codex" if any(a <= m <= b for a, b in spans.get(k, [])) else "claude"
+            who = "codex" if any(a <= m <= b for a, b in spans.get(k, [])) else \
+                "gemini" if any(k.startswith(c) and a <= m <= b for c, a, b in gspans) else "claude"
             if out and out[-1]["f"] == rel.replace("\\", "/") and abs(iso_to_ts(out[-1]["d"]) - m) < 120:
                 continue
             out.append({"d": datetime.fromtimestamp(m, timezone.utc).isoformat(), "f": rel.replace("\\", "/"), "who": who})
@@ -688,7 +900,7 @@ def build_state(sessions, idx):
         KEYMAP[s.path] = key
         if key:
             groups.setdefault(key, []).append(item)
-        else:
+        elif not sub:
             belt.append({"d": s.last, "n": title, "who": s.agent, "ed": edits, "k": round(s.tokens / 1e6, 1)})
             evsrc.append((s, title, None))
 
@@ -750,14 +962,16 @@ def build_state(sessions, idx):
             evsrc.append((s, name, key))
         cx = [s for s in ss if s.agent == "codex"]
         cl = [s for s in ss if s.agent == "claude"]
+        gm = [s for s in ss if s.agent == "gemini"]
         sess = [{"who": i["s"].agent, "t": i["title"], "d": i["s"].last, "live": i["live"], "turns": i["s"].turns,
                  "k": round(i["s"].tokens / 1e6, 1), "id": os.path.basename(i["s"].path).replace(".jsonl", "").replace(".zst", "")[-36:]}
                 for i in sorted(items, key=lambda i: i["s"].last, reverse=True)[:10]]
-        today = {"codex": sum(s.tokens_since(midnight) for s in cx), "claude": sum(s.tokens_since(midnight) for s in cl)}
+        today = {"codex": sum(s.tokens_since(midnight) for s in cx), "claude": sum(s.tokens_since(midnight) for s in cl), "gemini": sum(s.tokens_since(midnight) for s in gm)}
         projects.append({"gh": gh_info(cwds[-1] if cwds else None), "waiting": waiting, "stuck": stuck, "agents": agents, "sessions": sess, "today": today, "git": git_info(cwds[-1] if cwds else None),
             "key": key, "name": name, "cwd": cwds[-1] if cwds else "",
             "codex": {"s": len(cx), "k": sum(s.tokens for s in cx), "e": sum(sum(s.touched.values()) for s in cx)},
             "claude": {"s": len(cl), "k": sum(s.tokens for s in cl), "e": sum(sum(s.touched.values()) for s in cl)},
+            "gemini": {"s": len(gm), "k": sum(s.tokens for s in gm), "e": sum(sum(s.touched.values()) for s in gm)},
             "mods": sorted(mods.items(), key=lambda x: -x[1])[:6],
             "ev": ev, "live": live,
         })
@@ -769,7 +983,7 @@ def build_state(sessions, idx):
         if not p:
             pth = (chats.get("paths") or {}).get(pname)
             p = byname[pname] = {"key": "chat:" + pname, "name": pname, "cwd": pth or "claude.ai sohbeti", "git": git_info(pth),
-                                 "codex": {"s": 0, "k": 0, "e": 0}, "claude": {"s": 0, "k": 0, "e": 0},
+                                 "codex": {"s": 0, "k": 0, "e": 0}, "claude": {"s": 0, "k": 0, "e": 0}, "gemini": {"s": 0, "k": 0, "e": 0},
                                  "mods": [], "ev": [], "live": None}
             projects.append(p)
         p["chats"] = len(lst)
@@ -779,7 +993,7 @@ def build_state(sessions, idx):
         p["ev"] = p["ev"][:8]
     for d, t in chats.get("belt") or []:
         belt.append({"d": d + ":00Z" if len(d) == 16 else d, "n": t, "who": "claude", "ed": 0, "k": 0})
-    tday = {"codex": 0, "claude": 0}
+    tday = {"codex": 0, "claude": 0, "gemini": 0}
     for s in best.values():
         tday[s.agent] += s.tokens_since(midnight)
     for p in projects:
@@ -788,12 +1002,12 @@ def build_state(sessions, idx):
         p.setdefault("agents", [])
         p.setdefault("waiting", None)
         p.setdefault("stuck", None)
-        p.setdefault("today", {"codex": 0, "claude": 0})
+        p.setdefault("today", {"codex": 0, "claude": 0, "gemini": 0})
         p.setdefault("git", None)
         p.setdefault("gh", gh_info(p.get("cwd")) if p.get("cwd") and os.path.isdir(p.get("cwd") or "") else None)
         p["last"] = max([e["d"] for e in p["ev"]] or ["1970-01-01T00:00:00Z"])
     belt.sort(key=lambda b: b["d"], reverse=True)
-    feed, act, hist = [], {"claude": [0] * 24, "codex": [0] * 24}, []
+    feed, act, hist = [], {"claude": [0] * 24, "codex": [0] * 24, "gemini": [0] * 24}, []
     for s, name, key in evsrc:
         for d, kind, text in s.events:
             if d:
@@ -807,7 +1021,7 @@ def build_state(sessions, idx):
                 act[s.agent][23 - b] += n
     feed.sort(key=lambda e: e["d"], reverse=True)
     return {"now": datetime.now(timezone.utc).isoformat(), "projects": projects, "belt": belt, "feed": feed[:40], "activity": act, "today": tday, "history": sorted(hist)[-1500:],
-            "sources": {"codex": os.path.isdir(CODEX_HOME), "claude_code": os.path.isdir(os.path.join(CLAUDE_HOME, "projects"))}}
+            "sources": {"codex": os.path.isdir(CODEX_HOME), "claude_code": os.path.isdir(os.path.join(CLAUDE_HOME, "projects")), "gemini": os.path.isdir(GEMINI_HOME)}}
 
 
 # ---------------------------------------------------------------- http

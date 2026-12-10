@@ -1,6 +1,6 @@
 # Orrery
 
-Claude ve Codex ile geliştirdiğin projeleri canlı bir güneş sistemi olarak gösterir.
+Claude, Codex ve Gemini ile geliştirdiğin projeleri canlı bir güneş sistemi olarak gösterir.
 
 [![Orrery demo](docs/screenshot.jpg)](docs/demo.mp4)
 
@@ -12,7 +12,7 @@ Sunucu dosyası (`server.py`) değişirse pencereyi kapatıp yeniden aç. Sadece
 
 ## Ne görüyorsun
 - **Güneş (Sen) ve gezegenler:** her proje bir gezegen. Son çalıştığın içte, eskiler dışta.
-- **Akış:** sadece şu an ajanın çalıştığı projelere güneşten parçacık ve ışık akar. Turuncu Claude, mavi Codex.
+- **Akış:** sadece şu an ajanın çalıştığı projelere güneşten parçacık ve ışık akar. Turuncu Claude, mavi Codex, mor Gemini.
 - **Token diski:** gezegenin etrafında dönen parçacıklar o projede harcanan tokenler.
 - **Uydular:** oturumlar. **Gemi:** şu an çalışan ajan.
 - **Alt şerit:** son 24 saatin hareketi, bugünkü token ve son olaylar.
@@ -28,6 +28,7 @@ Arayüz Türkçe, İngilizce, Almanca, İspanyolca ve Fransızca. Sol paneldeki 
 ## Veri nereden geliyor
 - **Codex:** `%USERPROFILE%\.codex\sessions` altındaki oturum logları. Birkaç saniyede bir, sadece yeni satırlar okunur.
 - **Claude Code:** `%USERPROFILE%\.claude\projects` varsa oradaki loglar.
+- **Gemini:** Antigravity konuşmaları (IDE ve CLI) `%USERPROFILE%\.gemini\antigravity\conversation_summaries.db` ve `antigravity-cli` altındaki aynı dosyadan, Gemini CLI oturumları `%USERPROFILE%\.gemini\tmp\*\chats` altından salt okunur. Antigravity token sayısını okunabilir biçimde tutmadığı için Gemini tokenleri sadece Gemini CLI'da görünür.
 - **claude.ai sohbetleri:** bu loglara erişilemediği için `claude_chats.json` içinde elle eşlendi.
 
 Loglar sadece okunur, hiçbir şey değiştirilmez ve hiçbir yere gönderilmez. Sunucu sadece bu bilgisayardan (127.0.0.1) erişilebilir.

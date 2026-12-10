@@ -1,6 +1,6 @@
 # Orrery
 
-**A live solar-system view of your AI coding agents.** Every project is a planet, Codex and Claude sessions are moons, sub-agents orbit as drones, and light flows from you (the sun) to whatever an agent is working on right now.
+**A live solar-system view of your AI coding agents.** Every project is a planet, Codex, Claude and Gemini sessions are moons, sub-agents orbit as drones, and light flows from you (the sun) to whatever an agent is working on right now.
 
 [![Orrery demo](docs/screenshot.jpg)](docs/demo.mp4)
 
@@ -19,7 +19,7 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 
 ## What you see
 - **The sun (you) and the planets:** every project is a planet. Recently active projects sit closer to the sun.
-- **Light beams:** particles and light flow from the sun only to projects an agent is working on right now. Orange is Claude, blue is Codex. Drag a planet and the beam scatters like a cloud, then forms again.
+- **Light beams:** particles and light flow from the sun only to projects an agent is working on right now. Orange is Claude, blue is Codex, purple is Gemini. Drag a planet and the beam scatters like a cloud, then forms again.
 - **Token disk:** the particles orbiting a planet are the tokens spent on that project.
 - **Moons and ships:** moons are sessions, the ship is the agent running right now.
 - **The sun reacts:** it gets more active the more agents are working, and sends out a shockwave in the agent's color on every new event.
@@ -35,6 +35,7 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 - **Weekly report:** active time, requests, finished tasks, edits, commits and tokens per project for the last 7 days. Can be copied as Markdown.
 - **GitHub:** if the `gh` CLI is installed and signed in, open PRs and the latest CI result appear in the panel.
 - **Give Codex a task:** a prompt typed into the panel starts `codex exec --full-auto` in that project's folder. Requires the Codex CLI (`npm i -g @openai/codex`, then `codex login`). Output is written to `~/.orrery/tasks`.
+- **Gemini:** Antigravity conversations (IDE and CLI) and Gemini CLI sessions show up as a third agent in purple, with sub-agents. Antigravity does not store token counts in a readable form, so Gemini tokens only appear for Gemini CLI. File changes made during a Gemini session in that project folder are attributed to Gemini.
 - **Choose planets:** pick which projects appear on the map from the left panel.
 - **Languages:** English, Turkish, German, Spanish and French. Switch from the selector in the left panel; the choice is remembered. On first launch the browser language is used.
 
@@ -46,6 +47,8 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 | --- | --- |
 | Codex | `~/.codex/sessions/**/rollout-*.jsonl(.zst)` |
 | Claude Code | `~/.claude/projects/*/*.jsonl` and `*/subagents/*.jsonl` |
+| Gemini (Antigravity IDE and CLI) | `~/.gemini/antigravity/conversation_summaries.db` and `~/.gemini/antigravity-cli/conversation_summaries.db` (read-only) |
+| Gemini CLI | `~/.gemini/tmp/*/chats/session-*.json(l)` |
 | claude.ai chats | not stored locally, so they are mapped by hand in `claude_chats.json` |
 
 Logs are only read: nothing is modified and nothing is sent anywhere. New lines are read incrementally every few seconds. The server binds to `127.0.0.1` only, and actions that open folders or start tasks require a custom header, so other websites cannot trigger them.
