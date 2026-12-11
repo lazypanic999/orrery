@@ -91,7 +91,7 @@ void main(){vec2 p=(vUv*2.-1.)*9.;float r=length(p);if(r>8.9){gl_FragColor=vec4(
  c+=vec3(1.,.82,.62)*exp(-abs(p.y)*30.)*exp(-abs(p.x)*.55)*(.1+.08*flash);
  gl_FragColor=vec4(c,1.);}`;
 
-const PLANET_FS = /* glsl */`uniform vec3 uCol,uAtm,uL;uniform float uType,uRot,uTilt,uSeed,uDim,uFresh,uT;varying vec2 vUv;${NOISE}
+const PLANET_FS = /* glsl */`uniform vec3 uCol,uAtm,uL,uHitC;uniform float uType,uRot,uTilt,uSeed,uDim,uFresh,uT,uCity,uHit,uGlow;varying vec2 vUv;${NOISE}
 vec3 rotY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
 void main(){vec2 p=(vUv*2.-1.)*1.45;float r=length(p);vec3 L=normalize(uL);
  float hz=smoothstep(1.45,1.,r);vec3 halo=uAtm*hz*hz*hz*(.04+.35*clamp(dot(normalize(vec3(p,.001)),L)+.35,0.,1.))*(.3+.7*uFresh);
@@ -114,8 +114,13 @@ void main(){vec2 p=(vUv*2.-1.)*1.45;float r=length(p);vec3 L=normalize(uL);
  vec3 hv=normalize(L+vec3(0.,0.,1.));float sp2=pow(max(dot(n,hv),0.),60.)*spec;
  float fr=pow(1.-n.z,2.6);
  vec3 c=col*(.012+.95*lit)+uAtm*fr*(.05+.9*max(d+.3,0.))+vec3(1.,.95,.85)*sp2*.7;
+ float term=exp(-pow((d+.04)*7.,2.));c+=mix(vec3(1.,.42,.12),uAtm,.35)*term*(.05+.22*fr)*(.4+.6*uFresh);
+ float night=smoothstep(.06,-.22,d);if(uCity>.01&&night>0.){vec3 cs=q*30.+uSeed*3.;float cn=snoise(cs)*.5+.5,cg=fbm(q*4.+uSeed)*.5+.5;
+  float lights=smoothstep(.72,.9,cn)*smoothstep(.42,.62,cg)*(uType>1.5?step(.535,fbm(s*1.9)*.5+.5):1.);
+  float fl=.75+.25*sin(uT*.05+cn*40.);c+=vec3(1.,.72,.38)*lights*night*uCity*fl*.9;}
+ c+=uHitC*(pow(fr,.7)*.9+.05)*uHit*.6+uHitC*fr*uGlow*.45;
  float fw=fwidth(r)*1.5;float edge=smoothstep(1.,1.-fw,r);
- gl_FragColor=vec4((c*edge+halo*(1.-edge))*uDim,edge);}`;
+ gl_FragColor=vec4((c*edge+(halo+uHitC*hz*hz*hz*(uHit*.55+uGlow*.2))*(1.-edge))*uDim,edge);}`;
 
 const BEAM_FS = /* glsl */`uniform vec3 uCol;uniform float uA,uLive,uPulse,uT,uSeed;varying vec2 vUv;${NOISE}
 void main(){float u=vUv.x,v=vUv.y;float across=exp(-v*v*3.2),core=exp(-v*v*26.);
@@ -140,11 +145,11 @@ void main(){vec2 d=gl_PointCoord-.5;float r2=dot(d,d)*4.;if(r2>1.)discard;
  vec2 q=gl_PointCoord*2.6+vS*17.+vec2(uT*.002,-uT*.0015);float n=vn(q)*.55+vn(q*2.1+3.)*.3+vn(q*4.3+7.)*.15;
  float a=exp(-r2*2.6)*(1.-r2)*smoothstep(.25,.75,n+.18*(1.-r2));gl_FragColor=vec4(vC.rgb*a*vC.a,1.);}`;
 
-const POST_FS = /* glsl */`uniform sampler2D tDiffuse;uniform float uT;uniform vec2 uRes;varying vec2 vUv;
+const POST_FS = /* glsl */`uniform sampler2D tDiffuse;uniform float uT,uKick;uniform vec2 uRes;varying vec2 vUv;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec2 c=vUv-.5;float d=dot(c,c);vec2 off=c*d*.012;
+void main(){vec2 c=vUv-.5;float d=dot(c,c);vec2 off=c*(d*.012+uKick*.006);
  vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
- col*=1.-smoothstep(.12,.62,d)*.55;col+=(h(vUv*uRes+fract(uT*.013)*91.)-.5)*.018;
+ col*=(1.-smoothstep(.12,.62,d)*(.55-uKick*.2))*(1.+uKick*.12);col+=(h(vUv*uRes+fract(uT*.013)*91.)-.5)*.018;
  gl_FragColor=vec4(col,1.);}`;
 
 const rgbCache = new Map();
@@ -185,7 +190,7 @@ export function createFX(canvas){
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,...add}));lines.frustumCulled=false;lines.renderOrder=5;scene.add(lines);let ln=0;
 
  const planets=new Map(),beams=new Map();
- const planetMat=()=>new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color()},uAtm:{value:new THREE.Color()},uL:{value:new THREE.Vector3()},uType:{value:0},uRot:{value:0},uTilt:{value:0},uSeed:{value:0},uDim:{value:1},uFresh:{value:1},uT:{value:0}},
+ const planetMat=()=>new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color()},uAtm:{value:new THREE.Color()},uL:{value:new THREE.Vector3()},uType:{value:0},uRot:{value:0},uTilt:{value:0},uSeed:{value:0},uDim:{value:1},uFresh:{value:1},uT:{value:0},uCity:{value:0},uHit:{value:0},uGlow:{value:0},uHitC:{value:new THREE.Color()}},
   vertexShader:QUAD_VS,fragmentShader:PLANET_FS,transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});
  const BN=28;
  const beamGeo=()=>{const g=new THREE.BufferGeometry(),pos=new Float32Array((BN+1)*2*3),uv=new Float32Array((BN+1)*2*2),idx=[];
@@ -195,7 +200,7 @@ export function createFX(canvas){
 
  const composer=new EffectComposer(R);composer.addPass(new RenderPass(scene,cam));
  const bloomP=new UnrealBloomPass(new THREE.Vector2(256,256),.75,.55,.62);composer.addPass(bloomP);
- const post=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0},uRes:{value:new THREE.Vector2()}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:POST_FS});
+ const post=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0},uKick:{value:0},uRes:{value:new THREE.Vector2()}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:POST_FS});
  composer.addPass(post);composer.addPass(new OutputPass());
 
  let W=1,H=1,S=1,T=0,HQ=true,DPR=1;
@@ -211,8 +216,8 @@ export function createFX(canvas){
   rgbOf(hex){const c=rgb(hex);return [c.r,c.g,c.b]},
   seg(x1,y1,x2,y2,hex,a){if(ln>=lcap||a<=.003)return;const c=rgb(hex),i=ln++;lpos.set([x1,-y1,0,x2,-y2,0],i*6);const r=c.r*a,g=c.g*a,b=c.b*a;lcol.set([r,g,b,r,g,b],i*6)},
   planet(id,o){let m=planets.get(id);if(!m){m=new THREE.Mesh(quad,planetMat());m.renderOrder=3;planets.set(id,m);scene.add(m)}
-   m.visible=true;const u=m.material.uniforms,L=Math.max(1,Math.hypot(o.x,o.y));m.position.set(o.x,-o.y,0);m.scale.set(o.size*2.9,o.size*2.9,1);
-   u.uCol.value.copy(rgb(o.col));u.uAtm.value.copy(rgb(o.atmHex));u.uL.value.set(-o.x/L,o.y/L,.55);u.uType.value=o.ptype;u.uRot.value=o.rot;u.uTilt.value=o.tilt;u.uSeed.value=o.phase*17;
+   m.visible=true;const u=m.material.uniforms,L=Math.max(1,Math.hypot(o.x,o.y)),S=(o.dsize||o.size)*2.9,st=o.st||0,th=o.sa||0;m.position.set(o.x,-o.y,0);m.scale.set(S*(1+st),S*(1-st*.55),1);m.rotation.z=th;
+   u.uCol.value.copy(rgb(o.col));u.uAtm.value.copy(rgb(o.atmHex));{const lx=-o.x/L,ly=o.y/L,c=Math.cos(-th),sn=Math.sin(-th);u.uL.value.set(lx*c-ly*sn,lx*sn+ly*c,.55)}u.uCity.value=o.city||0;u.uHit.value=o.hit||0;u.uGlow.value=o.glow||0;u.uHitC.value.copy(rgb(o.hitCol||'#ffffff'));u.uType.value=o.ptype;u.uRot.value=o.rot;u.uTilt.value=o.tilt;u.uSeed.value=o.phase*17;
    u.uDim.value=o.dimv;u.uFresh.value=o.fresh;u.uT.value=T},
   beam(id,sx,sy,cx,cy,ex,ey,w0,w1,hex,a,live,pulse,seed){let m=beams.get(id);if(!m){m=new THREE.Mesh(beamGeo(),beamMat());m.frustumCulled=false;m.renderOrder=1;beams.set(id,m);scene.add(m)}
    m.visible=true;const pos=m.geometry.attributes.position.array;
@@ -220,6 +225,7 @@ export function createFX(canvas){
     pos.set([x+nx*w,-(y+ny*w),0,x-nx*w,-(y-ny*w),0],i*6)}
    m.geometry.attributes.position.needsUpdate=true;const u=m.material.uniforms;u.uCol.value.copy(rgb(hex));u.uA.value=a;u.uLive.value=live;u.uPulse.value=pulse;u.uT.value=T;u.uSeed.value=seed},
   drop(id){for(const map of [planets,beams]){const m=map.get(id);if(m){scene.remove(m);m.geometry!==quad&&m.geometry.dispose();m.material.dispose();map.delete(id)}}},
+  kick(k){post.uniforms.uKick.value=k},
   sunState(act,pulse,hex){sunU.uAct.value=act;sunU.uPulse.value=pulse;if(hex)sunU.uPC.value.copy(rgb(hex))},
   render(){for(const p of P){p.g.setDrawRange(0,p.n);for(const k of ['position','size','rgba'])p.g.attributes[k].needsUpdate=true}
    gg.setDrawRange(0,gn);for(const k of ['position','size','rgba','seed'])gg.attributes[k].needsUpdate=true;
