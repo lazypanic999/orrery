@@ -245,6 +245,13 @@ const DICT={
 'Projeye bağla…':['Link to project…','Mit Projekt verknüpfen…','Vincular a proyecto…','Lier à un projet…'],
 'Claude yazıyor':['Claude is writing','Claude schreibt','Claude está escribiendo','Claude écrit'],
 'claude.ai için tarayıcı betiği':['Browser script for claude.ai','Browser-Skript für claude.ai','Script de navegador para claude.ai','Script navigateur pour claude.ai'],
+'Temsili çizim':['Illustration','Illustration','Ilustración','Illustration'],
+'Sarmal galaksi':['Spiral galaxy','Spiralgalaxie','Galaxia espiral','Galaxie spirale'],
+'Eliptik galaksi':['Elliptical galaxy','Elliptische Galaxie','Galaxia elíptica','Galaxie elliptique'],
+'Küresel yıldız kümesi':['Globular star cluster','Kugelsternhaufen','Cúmulo globular','Amas globulaire'],
+'Süpernova kalıntısı':['Supernova remnant','Supernovaüberrest','Remanente de supernova','Rémanent de supernova'],
+'Pulsar':['Pulsar','Pulsar','Púlsar','Pulsar'],
+'Çift yıldız':['Binary star','Doppelstern','Estrella binaria','Étoile binaire'],
 'Kara delik':['Black hole','Schwarzes Loch','Agujero negro','Trou noir'],
 '{n} gizli proje':['{n} hidden projects','{n} ausgeblendete Projekte','{n} proyectos ocultos','{n} projets masqués'],
 'Haritadan gizlediğin {n} proje burada dönüyor. Tıkla: listeyi aç.':['The {n} projects you hid from the map orbit here. Click to open the list.','Die {n} ausgeblendeten Projekte kreisen hier. Klicken öffnet die Liste.','Los {n} proyectos que ocultaste orbitan aquí. Haz clic para abrir la lista.','Les {n} projets masqués tournent ici. Clique pour ouvrir la liste.'],
@@ -441,7 +448,7 @@ function toP(q){const cl=q.claude.s+q.chats,live=q.live,G=q.gemini||{s:0,k:0,e:0
   days:live?0:daysOf(q.last),act:q.codex.e+q.claude.e+G.e+40*cl+20*G.s,
   rc:q.ev.filter(e=>e.who==='claude'&&daysOf(e.d)<=14).length,rx:q.ev.filter(e=>e.who==='codex'&&daysOf(e.d)<=14).length}}
 function mkBody(p){const a=rnd()*6.283,col=hcol(p.name),o={p,spd:0,rp:[],x:Math.cos(a)*60,y:Math.sin(a)*60,r:60,a,tr:60,ta:a,vis:true,size:6,tsize:12,fresh:1,moons:[],mk:'',
-  col,ptype:Math.abs([...p.name].reduce((h,c)=>h*31+c.charCodeAt(0)|0,5))%3,atm:mix(hexRgb(col),[190,215,255],.45),atmHex:'#'+mix(hexRgb(col),[200,222,255],.5).map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''),ph2:rnd()<.5?1:0,rot:rnd()*256,ring:true,tilt:(rnd()-.5)*.8,cx:null,cy:null,bx:0,by:0,bvx:0,bvy:0,tbx:0,tby:0,phase:rnd(),acc:0,ship:null};
+  col,...(()=>{let h=2166136261;for(const c of p.name){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h>>>=0;const t=h%6;return {ptype:t,pring:(t===0||t===3)&&(h>>>8)%3!==0,ringT:.24+((h>>7)%5)*.035,ringR:(((h>>9)%7)-3)*.12}})(),atm:mix(hexRgb(col),[190,215,255],.45),atmHex:'#'+mix(hexRgb(col),[200,222,255],.5).map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''),ph2:rnd()<.5?1:0,rot:rnd()*256,ring:true,tilt:(rnd()-.5)*.8,cx:null,cy:null,bx:0,by:0,bvx:0,bvy:0,tbx:0,tby:0,phase:rnd(),acc:0,ship:null};
  const sv=saved[p.name];if(sv){o.cx=sv[0];o.cy=sv[1]}return o}
 function upd(o,p){o.p=p;p.col=o.col;o.tsize=11+23*Math.sqrt(p.act/maxA);o.fresh=Math.exp(-p.days/12);
  const tot=(p.cl+p.cx+p.gm)||1,nm=Math.min(9,p.cl+p.cx+p.gm),ncl=Math.round(nm*p.cl/tot),ngm=Math.round(nm*p.gm/tot),mk=ncl+'/'+ngm+'/'+nm;
@@ -651,18 +658,31 @@ function modRing(o){if(!o.p.mods.length)return;const tot=o.p.mods.reduce((a,m)=>
 
 // ---- deep space: real Webb images, a black hole that keeps hidden projects, comets, shooting stars, far rocks
 const DECO=[
- {id:'carina',src:'assets/space/carina.jpg',n:'Carina Bulutsusu · Kozmik Uçurumlar (NGC 3324)',x:.3,y:-.68,w:1.7,h:.98,par:.3,a:.24,shape:1},
- {id:'ring',src:'assets/space/southern-ring.jpg',n:'Güney Halka Bulutsusu (NGC 3132)',x:.98,y:.22,w:.5,h:.46,par:.55,a:.7,shape:0},
- {id:'quintet',src:'assets/space/stephans-quintet.jpg',n:'Stephan Beşlisi',x:.5,y:.56,w:.44,h:.42,par:.42,a:.6,shape:0},
- {id:'smacs',src:'assets/space/smacs-0723.jpg',n:'SMACS 0723 · Webb ilk derin alan',x:-.3,y:-.58,w:.55,h:.56,par:.22,a:.32,shape:0}];
+ {id:'carina',src:'assets/space/carina.jpg',n:'Carina Bulutsusu · Kozmik Uçurumlar (NGC 3324)',x:.95,y:-.9,w:.62,h:.36,par:.3,a:.6,shape:1},
+ {id:'ring',src:'assets/space/southern-ring.jpg',n:'Güney Halka Bulutsusu (NGC 3132)',x:1.42,y:.18,w:.26,h:.24,par:.5,a:.85,shape:0},
+ {id:'quintet',src:'assets/space/stephans-quintet.jpg',n:'Stephan Beşlisi',x:1.12,y:.82,w:.24,h:.23,par:.35,a:.75,shape:0},
+ {id:'smacs',src:'assets/space/smacs-0723.jpg',n:'SMACS 0723 · Webb ilk derin alan',x:-.55,y:-1.02,w:.28,h:.29,par:.2,a:.45,shape:0}];
+// illustrative objects, placed once with their own seed so the sky stays the same between visits
+const DSO=(()=>{let z=2026;const r=()=>(z=(z*16807)%2147483647)/2147483647;const out=[];
+ const kinds=[['spiral',5],['elliptical',3],['cluster',3],['remnant',2],['pulsar',1],['binary',2]],K={spiral:0,elliptical:1,cluster:2,remnant:3,pulsar:4,binary:5};
+ const SZ={spiral:[.13,.24],elliptical:[.06,.12],cluster:[.08,.12],remnant:[.1,.15],pulsar:[.09,.1],binary:[.08,.1]};
+ const PAL={spiral:[['#ffe2b0','#9fc3ff'],['#ffd6a0','#b4c8ff'],['#fff0d0','#8fb4ff'],['#ffd8b8','#c8b8ff'],['#ffe8c0','#a8d8ff']],elliptical:[['#ffd9a8','#ffd9a8'],['#ffe6c4','#ffe6c4'],['#f6d2a2','#f6d2a2']],cluster:[['#ffe9c8','#bcd4ff'],['#fff2dc','#ffd2a0'],['#e8f0ff','#ffe0b8']],remnant:[['#ff6a5a','#58e0c8'],['#ff8a4a','#7aa8ff']],pulsar:[['#bfd8ff','#7fb0ff']],binary:[['#ffd27a','#8fb8ff'],['#ff9a6a','#ffffff']]};
+ const avoid=[[1.02,-.5],[.95,-.9],[1.42,.18],[1.12,.82],[-.55,-1.02]];let n=0;
+ for(const [k,cnt] of kinds)for(let i=0;i<cnt;i++){let x,y,ok=false;for(let t=0;t<80&&!ok;t++){const far=n%4===3,a=r()*6.283,d=far?1.7+r()*.8:.98+r()*.6;x=Math.cos(a)*d*1.15;y=Math.sin(a)*d*.75;ok=avoid.every(([ax,ay])=>Math.hypot(ax-x,ay-y)>.3)&&(far||(x>-.9&&Math.abs(y)<1.05))}
+  avoid.push([x,y]);const par=.16+r()*.34,sz=SZ[k][0]+r()*(SZ[k][1]-SZ[k][0]),pc=PAL[k][Math.floor(r()*PAL[k].length)];
+  out.push({id:'dso'+(n++),k,kind:K[k],x,y,w:sz*(.65+par),par,a:k==='spiral'?.85:k==='cluster'?.9:.8,seed:r()*10,rot:r()*6.283,ratio:k==='elliptical'?.55+r()*.4:k==='binary'?.4+r()*.4:.3+r()*.6,arms:k==='spiral'?(r()<.6?2:r()<.5?3:4):2,wind:2.2+r()*2.4,c1:pc[0],c2:pc[1]})}
+ return out})();
+const DSO_NAME={spiral:'Sarmal galaksi',elliptical:'Eliptik galaksi',cluster:'Küresel yıldız kümesi',remnant:'Süpernova kalıntısı',pulsar:'Pulsar',binary:'Çift yıldız'};
 const SPU=()=>Math.max(620,BR),BHP=()=>({x:SPU()*1.02,y:-SPU()*.5,r:20}),BH_TILT=-.35;
 const kuiper=Array.from({length:70},()=>({a:rnd()*6.283,r:1.14+rnd()*.14,sp:.00003+rnd()*.00005,s:2+rnd()*3.2,seed:rnd()}));
 const comets=[];let nextComet=900,shoot=null,nextShoot=400,spaceHov=null;
-function decoGeom(d,V){const U=SPU(),k=Math.pow(V.s,d.par),f=k/V.s;return {x:V.x+(d.x*U-d.par*V.x)*k/V.s,y:V.y+(d.y*U-d.par*V.y)*k/V.s,w:d.w*U*f,h:d.h*U*f}}
+let S0=1;function decoGeom(d,V){const U=SPU(),k=S0*Math.pow(V.s/S0,d.par),f=k/V.s;return {x:V.x+(d.x*U-d.par*V.x)*k/V.s,y:V.y+(d.y*U-d.par*V.y)*k/V.s,w:d.w*U*f,h:d.h*U*f}}
 function spaceAt(w){const b=BHP();if(Math.hypot(w.x-b.x,(w.y-b.y))<b.r*4.5)return 'bh';
- for(const d of DECO){const q=d.g;if(q&&Math.abs(w.x-q.x)<q.w*.36&&Math.abs(w.y-q.y)<q.h*.36)return d}return null}
-function drawSpace(V){const U=SPU();
+ for(const d of DECO){const q=d.g;if(q&&Math.abs(w.x-q.x)<q.w*.36&&Math.abs(w.y-q.y)<q.h*.36)return d}
+ for(const d of DSO){const q=d.g;if(q&&Math.hypot(w.x-q.x,w.y-q.y)<Math.max(q.w*.3,10/view.s))return d}return null}
+function drawSpace(V){const U=SPU();S0=S0+(fitScale()-S0)*.05;
  for(const d of DECO){const q=decoGeom(d,V);d.g=q;FX.deco(d.id,d.src,q.x,q.y,q.w,q.h,d.a*(sel?.55:1)*(spaceHov===d?1.4:1),d.shape)}
+ for(const d of DSO){const q=decoGeom({...d,h:d.w},V);d.g=q;FX.dso(d.id,d,q.x,q.y,q.w,d.a*(sel?.55:1)*(spaceHov===d?1.5:1))}
  const bh=BHP();FX.blackhole(bh.x,bh.y,bh.r,spaceHov==='bh'?1.25:1,BH_TILT);
  const hid=B.filter(o=>hidden.has(o.p.name)),c=Math.cos(BH_TILT),sn=Math.sin(BH_TILT);
  hid.forEach((o,i)=>{if(o.bha==null)o.bha=i*2.39996;if(!paused)o.bha+=.006+.003*(i%3);const rr=bh.r*(2.4+((i*.618)%1)*2.4),ex=Math.cos(o.bha)*rr,ey=Math.sin(o.bha)*rr*.32,x=bh.x+ex*c-ey*sn,y=bh.y+ex*sn+ey*c;
@@ -814,7 +834,7 @@ qi.addEventListener('keydown',e=>{if(e.key==='Enter'){const o=VIS().find(match);
 addEventListener('keydown',e=>{if(e.target===qi||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='/'){e.preventDefault();qi.focus()}
  else if(/^[1-9]$/.test(e.key)){const o=VIS().filter(match)[+e.key-1];if(o)select(o.p.id)}});
 const tip=document.getElementById('tip');
-function showTip(e){if(!hov&&spaceHov){const nh=B.filter(o=>hidden.has(o.p.name)).length;tip.innerHTML=spaceHov==='bh'?`<b>${TR('Kara delik')}</b><br><span class="m">${nh?TR('Haritadan gizlediğin {n} proje burada dönüyor. Tıkla: listeyi aç.',{n:nh}):TR('Haritadan gizlediğin projeler buraya düşer.')}</span>`:`<b>${esc(TR(spaceHov.n))}</b><br><span class="m">${TR('Gerçek görüntü: James Webb Uzay Teleskobu')}<br>NASA, ESA, CSA, STScI</span>`;tip.style.left=Math.min(innerWidth-270,e.clientX+16)+'px';tip.style.top=(e.clientY+16)+'px';tip.style.opacity=1;return}
+function showTip(e){if(!hov&&spaceHov){const nh=B.filter(o=>hidden.has(o.p.name)).length;tip.innerHTML=spaceHov==='bh'?`<b>${TR('Kara delik')}</b><br><span class="m">${nh?TR('Haritadan gizlediğin {n} proje burada dönüyor. Tıkla: listeyi aç.',{n:nh}):TR('Haritadan gizlediğin projeler buraya düşer.')}</span>`:spaceHov.k?`<b>${esc(TR(DSO_NAME[spaceHov.k]))}</b><br><span class="m">${TR('Temsili çizim')}</span>`:`<b>${esc(TR(spaceHov.n))}</b><br><span class="m">${TR('Gerçek görüntü: James Webb Uzay Teleskobu')}<br>NASA, ESA, CSA, STScI</span>`;tip.style.left=Math.min(innerWidth-270,e.clientX+16)+'px';tip.style.top=(e.clientY+16)+'px';tip.style.opacity=1;return}
  if(!hov||hov==='belt'||sel===hov){tip.style.opacity=0;return}const p=hov.p;
  tip.innerHTML=`<b>${esc(p.name)}</b><br>${p.waiting?'<span style="color:#ffd84d">'+TR('● Cevabını bekliyor')+'</span><br>':''}${p.stuck?`<span style="color:#ff7d6b">${TR('● Takılmış olabilir: {t}',{t:esc(p.stuck.t)})}</span><br>`:''}${p.live?`<span style="color:${AC(p.live.who)}">● ${TR('{who} çalışıyor',{who:AN(p.live.who)})}</span>`:`<span class="m">${esc(ago(p.days))}</span>`}<br><span class="m">${p.cl} Claude · ${p.cx} Codex${p.tok?` · ${tok(p.tok)} token`:''}</span>${p.agents.length?`<br><span class="m">${TR('{n} alt ajan',{n:p.agents.length})}${p.agents.filter(a=>a.live).length?`, ${TR('{n} tanesi çalışıyor',{n:p.agents.filter(a=>a.live).length})}`:''}</span>`:''}${p.git&&p.git.dirty?`<br><span style="color:#ffb04a">${TR('{n} commitlenmemiş değişiklik',{n:p.git.dirty})}</span>`:''}`;
  tip.style.left=Math.min(innerWidth-270,e.clientX+16)+'px';tip.style.top=(e.clientY+16)+'px';tip.style.opacity=1}
