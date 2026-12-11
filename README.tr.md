@@ -28,6 +28,9 @@ Arayüz Türkçe, İngilizce, Almanca, İspanyolca ve Fransızca. Sol paneldeki 
 ## Veri nereden geliyor
 - **Codex:** `%USERPROFILE%\.codex\sessions` altındaki oturum logları. Birkaç saniyede bir, sadece yeni satırlar okunur.
 - **Claude Code:** `%USERPROFILE%\.claude\projects` varsa oradaki loglar.
+- **claude.ai'daki çalışma:** claude.ai sohbetleri bilgisayarda kayıt bırakmadığı için iki yol var:
+  - **Tarayıcı betiği (otomatik):** [Tampermonkey](https://www.tampermonkey.net/) kur, sonra http://localhost:4747/orrery.user.js adresini aç (ya da sol paneldeki "claude.ai için tarayıcı betiği" bağlantısına tıkla). Claude bir claude.ai sohbetinde yanıt yazarken betik bunu Orrery'ye bildirir. Sadece sohbet başlığını, adresini ve Claude'un yazıp yazmadığını, sadece kendi bilgisayarına gönderir. Sohbetler sol panelde "claude.ai'da açık" altında görünür; bir kez projeye bağladığında o gezegen her seferinde yanar. Başlığı `claude_chats.json`'daki bir sohbetle aynı olanlar kendiliğinden bağlanır.
+  - **Elle:** Proje panelinde "Claude ile çalışıyorum" düğmesine bas. Gezegen sen tekrar basana kadar (en fazla 3 saat) Claude ile canlı görünür.
 - **Gemini:** Antigravity konuşmaları (IDE ve CLI) `%USERPROFILE%\.gemini\antigravity\conversation_summaries.db` ve `antigravity-cli` altındaki aynı dosyadan, Gemini CLI oturumları `%USERPROFILE%\.gemini\tmp\*\chats` altından salt okunur. Antigravity token sayısını okunabilir biçimde tutmadığı için Gemini tokenleri sadece Gemini CLI'da görünür.
 - **claude.ai sohbetleri:** bu loglara erişilemediği için `claude_chats.json` içinde elle eşlendi.
 

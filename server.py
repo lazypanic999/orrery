@@ -41,6 +41,7 @@ CACHE_FILE = _cfg("zst_cache.json")
 CONFIG_FILE = _cfg("projects.json")
 CHATS_FILE = _cfg("claude_chats.json")
 TASK_DIR = os.path.join(USER_DIR, "tasks")
+LINKS_FILE = os.path.join(USER_DIR, "chat_links.json")
 
 LIVE_IDLE_SEC = 45           # görev bittiyse son kayıttan sonra bu kadar süre daha aktif görünür
 LIVE_RUNNING_SEC = 30 * 60   # görev başlamış ama bitmemişse bu süre boyunca aktif sayılır
@@ -595,6 +596,10 @@ class Scanner:
                     attach_changes(self.state, list(self.sessions.values()))
                 except Exception as e:
                     print("dosya izleme hatasi:", e)
+                try:
+                    attach_web(self.state)
+                except Exception as e:
+                    print("claude.ai hatasi:", e)
                 self.state_at = time.time()
             return self.state
 
@@ -716,6 +721,117 @@ def attach_changes(state, sessions):
                 seen_min.add(mn)
                 state["feed"].append({"d": c["d"], "who": "claude", "kind": "edit", "t": c["f"], "proj": p["name"], "key": p["key"]})
                 state["history"].append([c["d"], p["key"], "claude", "edit", c["f"][:80]])
+    state["history"].sort()
+    state["feed"].sort(key=lambda e: e["d"], reverse=True)
+    del state["feed"][40:]
+
+
+# ---------------------------------------------------------------- claude.ai (tarayıcı betiği ve elle işaretleme)
+# claude.ai sohbetleri bilgisayarda kayıt bırakmaz. İki yol var: tarayıcı betiği (orrery.user.js) Claude yanıt
+# yazarken nabız gönderir; ya da panelden "Claude ile çalışıyorum" denir.
+WEB = {"chats": {}, "manual": {}, "events": [], "lock": threading.Lock()}
+WEB_OPEN_SEC = 25      # bu kadar süredir nabız gelmiyorsa sekme kapalı sayılır
+WEB_BUSY_TAIL = 90     # yanıt bittikten sonra bu kadar süre daha canlı görünür
+MANUAL_SEC = 3 * 3600  # elle işaret en fazla bu kadar sürer
+
+
+def _iso(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def web_beat(body):
+    conv = str(body.get("conv") or "")[:80]
+    if not conv:
+        return
+    now = time.time()
+    busy = bool(body.get("busy"))
+    title = (str(body.get("title") or "").strip() or "claude.ai")[:140]
+    with WEB["lock"]:
+        c = WEB["chats"].get(conv)
+        if c is None:
+            c = WEB["chats"][conv] = {"title": title, "url": str(body.get("url") or "")[:300], "busy": False, "busy_at": 0, "seen": now}
+        if busy and not c["busy"]:
+            WEB["events"].append([_iso(now), conv, "prompt", title])
+        elif c["busy"] and not busy:
+            WEB["events"].append([_iso(now), conv, "done", title])
+        del WEB["events"][:-200]
+        c.update(title=title, busy=busy, seen=now)
+        if busy:
+            c["busy_at"] = now
+
+
+def web_manual(key, on, title=""):
+    with WEB["lock"]:
+        if on:
+            WEB["manual"][key] = {"until": time.time() + MANUAL_SEC, "t": title, "since": time.time()}
+            WEB["events"].append([_iso(time.time()), "manual:" + key, "prompt", title or "claude.ai"])
+        else:
+            if WEB["manual"].pop(key, None):
+                WEB["events"].append([_iso(time.time()), "manual:" + key, "done", title or "claude.ai"])
+
+
+def attach_web(state):
+    now = time.time()
+    links = load_json(LINKS_FILE, {})
+    chats = load_json(CHATS_FILE, {})
+    titles = {}
+    for pname, lst in (chats.get("projects") or {}).items():
+        for _d, t in lst:
+            titles[t.strip().lower()] = pname
+    byname = {p["name"]: p for p in state["projects"]}
+    bykey = {p["key"]: p for p in state["projects"]}
+
+    def proj_of(conv, title):
+        if conv.startswith("manual:"):
+            return bykey.get(conv[7:])
+        if conv in links:
+            return bykey.get(links[conv]) or byname.get(links[conv])
+        pn = titles.get((title or "").strip().lower())
+        return byname.get(pn) if pn else None
+
+    web = []
+    with WEB["lock"]:
+        for conv, c in list(WEB["chats"].items()):
+            if now - c["seen"] > 3600:
+                del WEB["chats"][conv]
+                continue
+            open_ = now - c["seen"] < WEB_OPEN_SEC
+            active = (c["busy"] and open_) or now - c["busy_at"] < WEB_BUSY_TAIL
+            p = proj_of(conv, c["title"])
+            if p is not None:
+                if active and not p.get("live"):
+                    p["live"] = {"who": "claude", "t": c["title"], "web": True}
+                if c["busy_at"] and _iso(c["busy_at"]) > p.get("last", ""):
+                    p["last"] = _iso(c["busy_at"])
+            elif open_:
+                web.append({"conv": conv, "title": c["title"], "busy": active, "url": c["url"]})
+        for key, m in list(WEB["manual"].items()):
+            if m["until"] < now:
+                del WEB["manual"][key]
+                continue
+            p = bykey.get(key)
+            if p is None:
+                continue
+            p["manual"] = True
+            if not p.get("live"):
+                p["live"] = {"who": "claude", "t": m["t"] or "claude.ai", "manual": True}
+            p["last"] = max(p.get("last", ""), _iso(now))
+        events = list(WEB["events"])
+    nowh = int(now // 3600)
+    for d, conv, kind, title in events:
+        ts = iso_to_ts(d)
+        if now - ts > 86400:
+            continue
+        p = proj_of(conv, title)
+        state["feed"].append({"d": d, "who": "claude", "kind": kind, "t": title, "proj": p["name"] if p else "claude.ai", "key": p["key"] if p else None})
+        if p:
+            state["history"].append([d, p["key"], "claude", kind, title[:80]])
+            p["ev"] = ([{"d": d, "who": "claude", "t": title}] + [e for e in p["ev"] if not (e["t"] == title and e["d"][:15] == d[:15])])[:8]
+        if kind == "prompt":
+            b = nowh - int(ts // 3600)
+            if 0 <= b < 24:
+                state["activity"]["claude"][23 - b] += 1
+    state["claude_web"] = web
     state["history"].sort()
     state["feed"].sort(key=lambda e: e["d"], reverse=True)
     del state["feed"][40:]
@@ -1042,7 +1158,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?")[0]
-        if self.headers.get("X-Orrery") != "1" or path not in ("/api/open", "/api/code", "/api/task", "/api/quit"):
+        if self.headers.get("X-Orrery") != "1" or path not in ("/api/open", "/api/code", "/api/task", "/api/quit", "/api/web", "/api/manual", "/api/chatlink"):
             return self._send(403, b"no", "text/plain")
         if path == "/api/quit":
             self._send(200, b"ok", "text/plain")
@@ -1052,6 +1168,28 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except Exception:
             body = {}
+        if path == "/api/web":
+            web_beat(body)
+            return self._send(200, b"ok", "text/plain")
+        if path in ("/api/manual", "/api/chatlink"):
+            st = SCANNER.state or {}
+            key = body.get("key")
+            if key and not any(p["key"] == key for p in st.get("projects", [])):
+                return self._send(404, b"proje yok", "text/plain")
+            if path == "/api/manual":
+                web_manual(key, bool(body.get("on")), str(body.get("t") or "")[:140])
+            else:
+                conv = str(body.get("conv") or "")[:80]
+                links = load_json(LINKS_FILE, {})
+                if key:
+                    links[conv] = key
+                else:
+                    links.pop(conv, None)
+                os.makedirs(USER_DIR, exist_ok=True)
+                with open(LINKS_FILE, "w", encoding="utf-8") as f:
+                    json.dump(links, f, ensure_ascii=False, indent=1)
+            SCANNER.state_at = 0  # bir sonraki istekte hemen yansısın
+            return self._send(200, b"ok", "text/plain")
         st = SCANNER.state or {}
         p = next((p for p in st.get("projects", []) if p["key"] == body.get("key")), None)
         cwd = p and p.get("cwd")
@@ -1097,6 +1235,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             path = "/index.html"
         types = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json"}
+        if path == "/orrery.user.js":  # Tampermonkey bu adresi açınca kurulum ekranını gösterir
+            with open(os.path.join(HERE, "orrery.user.js"), "rb") as f:
+                return self._send(200, f.read().replace(b"__PORT__", str(PORT).encode()), types[".js"])
         full = os.path.normpath(os.path.join(HERE, path.lstrip("/")))
         ext = os.path.splitext(full)[1]
         if full.startswith(HERE) and ext in types and os.path.isfile(full) and not full.endswith(("projects.json", "zst_cache.json", "claude_chats.json")):

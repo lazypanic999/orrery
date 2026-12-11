@@ -38,6 +38,10 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
 #uni{top:16px;left:16px;width:290px;max-height:calc(100% - 32px);display:flex;flex-direction:column;padding:18px}
 #uni h1{font-size:32px}
 #lang{position:absolute;top:20px;right:18px;font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:34px;cursor:pointer}#lang option{background:#11131f;color:var(--ink)}
+#web{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}#web h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mute)}
+.webc{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;padding:5px 0;font-size:13px}.webc .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.webc select{grid-column:2;font:inherit;font-size:12px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:5px 6px;min-height:32px}.webc select option{background:#11131f}
+.webc .d{width:8px;height:8px;border-radius:50%;background:var(--cl);opacity:.4}.webc .d.on{opacity:1;box-shadow:0 0 8px var(--cl);animation:pul 1.2s ease-in-out infinite}@keyframes pul{50%{transform:scale(1.5)}}
+#uslink{display:inline-block;margin-top:6px;font-size:12px;color:var(--cl)}
 #uni .sub{color:var(--mute);margin:6px 0 14px;font-size:14px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .chip{border:1px solid var(--line);background:transparent;border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
@@ -84,12 +88,14 @@ button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
   <input id="q" type="search" placeholder="Proje ara  ( / )" aria-label="Proje ara" autocomplete="off">
   <button class="chip" id="pick" aria-pressed="false">Gezegenleri seç</button>
   <ul id="plist"></ul>
+  <div id="web" hidden></div>
   <div class="tools">
     <button class="chip" id="home">Genel görünüm</button>
     <button class="chip" id="pause" aria-pressed="false">Uyduları durdur</button>
   </div>
   <button class="chip" id="reset" hidden style="width:100%;margin-top:6px">Gezegen yerlerini sıfırla</button>
   <div class="legend"><span><b style="background:var(--sun)"></b>Sen</span><span><b style="background:var(--cl)"></b>Claude</span><span><b style="background:var(--cx)"></b>Codex</span><span><b style="background:var(--gm)"></b>Gemini</span></div>
+  <a id="uslink" href="orrery.user.js" target="_blank" rel="noopener" hidden>claude.ai için tarayıcı betiği</a>
   <p class="note hint">Akış sadece şu an çalışan projelere akar. Gezegenin etrafında dönen parçacıklar o projede harcanan tokenler: turuncu Claude, mavi Codex, mor Gemini. Gezegenleri sürükleyebilirsin.</p>
   <p class="note"><span id="cnt"></span><br><span id="upd">Bağlanıyor…</span></p>
 </aside>
@@ -233,6 +239,12 @@ const DICT={
 '{who} cevabını bekliyor':['{who} is waiting for your answer','{who} wartet auf deine Antwort','{who} espera tu respuesta','{who} attend ta réponse'],
 'Takılmış olabilir':['May be stuck','Hängt vielleicht','Puede estar atascado','Peut-être bloqué'],
 'Codex oturumu':['Codex sessions','Codex-Sitzungen','Sesiones de Codex','Sessions Codex'],
+'Claude ile çalışıyorum':["I'm working with Claude",'Ich arbeite mit Claude','Estoy trabajando con Claude','Je travaille avec Claude'],
+'Claude çalışmasını bitir':['Stop Claude work','Claude-Arbeit beenden','Terminar trabajo con Claude','Arrêter le travail avec Claude'],
+"claude.ai'da açık":['Open on claude.ai','Offen auf claude.ai','Abierto en claude.ai','Ouvert sur claude.ai'],
+'Projeye bağla…':['Link to project…','Mit Projekt verknüpfen…','Vincular a proyecto…','Lier à un projet…'],
+'Claude yazıyor':['Claude is writing','Claude schreibt','Claude está escribiendo','Claude écrit'],
+'claude.ai için tarayıcı betiği':['Browser script for claude.ai','Browser-Skript für claude.ai','Script de navegador para claude.ai','Script navigateur pour claude.ai'],
 'Gemini oturumu':['Gemini sessions','Gemini-Sitzungen','Sesiones de Gemini','Sessions Gemini'],
 '{n} Gemini oturumu.':['{n} Gemini sessions.','{n} Gemini-Sitzungen.','{n} sesiones de Gemini.','{n} sessions Gemini.'],
 'Bugün token':['Tokens today','Tokens heute','Tokens hoy',"Tokens aujourd'hui"],
@@ -416,7 +428,7 @@ const mkTex=col=>{const c=document.createElement('canvas');c.width=256;c.height=
  g.globalAlpha=1;g.drawImage(c,0,0,128,128,128,0,128,128);return c};
 let saved={};try{saved=JSON.parse(localStorage.getItem('orrery-pos')||'{}')}catch(e){}
 function toP(q){const cl=q.claude.s+q.chats,live=q.live,G=q.gemini||{s:0,k:0,e:0};
- return {gh:q.gh||null,waiting:q.waiting||null,stuck:q.stuck||null,changes:q.changes||[],agents:q.agents||[],today:q.today||{codex:0,claude:0},git:q.git||null,sessions:q.sessions||[],id:q.key,name:q.name,cwd:q.cwd,e:q.codex.e+q.claude.e+G.e,tok:(q.codex.k+q.claude.k+G.k)/1e6,ktok:{cx:q.codex.k,cl:q.claude.k,gm:G.k},cx:q.codex.s,cl,gm:G.s,mods:q.mods,ev:q.ev,live,
+ return {manual:!!q.manual,gh:q.gh||null,waiting:q.waiting||null,stuck:q.stuck||null,changes:q.changes||[],agents:q.agents||[],today:q.today||{codex:0,claude:0},git:q.git||null,sessions:q.sessions||[],id:q.key,name:q.name,cwd:q.cwd,e:q.codex.e+q.claude.e+G.e,tok:(q.codex.k+q.claude.k+G.k)/1e6,ktok:{cx:q.codex.k,cl:q.claude.k,gm:G.k},cx:q.codex.s,cl,gm:G.s,mods:q.mods,ev:q.ev,live,
   days:live?0:daysOf(q.last),act:q.codex.e+q.claude.e+G.e+40*cl+20*G.s,
   rc:q.ev.filter(e=>e.who==='claude'&&daysOf(e.d)<=14).length,rx:q.ev.filter(e=>e.who==='codex'&&daysOf(e.d)<=14).length}}
 function mkBody(p){const a=rnd()*6.283,col=hcol(p.name),o={p,spd:0,rp:[],x:Math.cos(a)*60,y:Math.sin(a)*60,r:60,a,tr:60,ta:a,vis:true,size:6,tsize:12,fresh:1,moons:[],mk:'',
@@ -430,6 +442,10 @@ function upd(o,p){o.p=p;p.col=o.col;o.tsize=11+23*Math.sqrt(p.act/maxA);o.fresh=
  while(o.rp.length<n)o.rp.push({a:rnd()*6.283,rf:1.45+rnd()*1.15,k:.03+rnd()*.07,d:.84+rnd()*.08,s:.45+rnd()*1.2,ag:(()=>{const r=rnd();return r<clf?'claude':r<clf+gmf?'gemini':'codex'})(),w:rnd()<.2,vx:0,vy:0});
  o.rp.length=n;
  const old=new Map((o.drones||[]).map(d=>[d.nick+d.role,d]));o.drones=p.agents.slice(0,14).map((a,i)=>{const d=old.get(a.nick+a.role)||{ang:rnd()*6.283,h:[]};d.a=a;d.i=i;return d})}
+function renderWeb(list){const w=document.getElementById('web');if(!w)return;if(!list||!list.length||sampleMode){w.hidden=true;w.innerHTML='';return}
+ if(w.contains(document.activeElement))return;w.hidden=false;const opts=B.slice().sort((a,b)=>a.p.name.localeCompare(b.p.name)).map(o=>`<option value="${esc(o.p.id)}">${esc(o.p.name)}</option>`).join('');
+ w.innerHTML=`<h4>${TR("claude.ai'da açık")}</h4>`+list.map(c=>`<div class="webc"><span class="d${c.busy?' on':''}" title="${c.busy?TR('Claude yazıyor'):''}"></span><span class="t" title="${esc(c.title)}">${esc(c.title)}</span><select data-conv="${esc(c.conv)}" aria-label="${esc(TR('Projeye bağla…'))}"><option value="">${TR('Projeye bağla…')}</option>${opts}</select></div>`).join('')}
+document.getElementById('web').addEventListener('change',async e=>{const sl=e.target.closest('select[data-conv]');if(!sl||!sl.value)return;try{const r=await fetch('api/chatlink',{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({conv:sl.dataset.conv,key:sl.value})});if(!r.ok)throw new Error(await r.text());sl.blur();await poll(true)}catch(err){toast('claude',TR('Açılamadı'),String(err.message||err),true)}});
 function apply(st){const ps=st.projects.map(toP),ids=new Set(ps.map(p=>p.id));maxA=Math.max(1,...ps.map(p=>p.act));
  for(const p of ps){let o=B.find(b=>b.p.id===p.id);if(!o){o=mkBody(p);B.push(o)}upd(o,p)}
  B.forEach(o=>{if(!ids.has(o.p.id)){o.dead=true;FX.drop(o.p.id)}});B=B.filter(o=>!o.dead);if(sel&&sel.dead){sel=null;panelId=null}
@@ -438,7 +454,7 @@ function apply(st){const ps=st.projects.map(toP),ids=new Set(ps.map(p=>p.id));ma
  while(rocks.length<AST.length)rocks.push({ang:rocks.length*2.39996+rnd()*.2,off:(rnd()-.5)*70,sp:.00012+rnd()*.0001,j:rnd()});rocks.length=AST.length;
  rocks.forEach((r,i)=>{const a=AST[i];r.who=a.who;r.sz=2.5+r.j*3+Math.min(3,Math.sqrt(a.k||1));r.fresh=Math.exp(-a.days/14)});
  nCl=ps.reduce((a,p)=>a+p.cl,0)+AST.filter(a=>a.who==='claude').length;nGm=ps.reduce((a,p)=>a+p.gm,0)+AST.filter(a=>a.who==='gemini').length;nCx=ps.reduce((a,p)=>a+p.cx,0)+AST.filter(a=>a.who==='codex').length;
- lastState=st;if(replay)applyReplay();lastOk=Date.now();layout();if(!pickMode||B.length!==lastBN)renderList();lastBN=B.length;if(panelId&&!(document.activeElement&&document.activeElement.id==='taskq'))renderPanel(false);onState(st);
+ lastState=st;if(replay)applyReplay();lastOk=Date.now();layout();if(!pickMode||B.length!==lastBN)renderList();lastBN=B.length;renderWeb(st.claude_web);document.getElementById('uslink').hidden=sampleMode;if(panelId&&!(document.activeElement&&document.activeElement.id==='taskq'))renderPanel(false);onState(st);
 }
 
 let BR=325,win=14;
@@ -536,7 +552,7 @@ function renderPanel(reset){const id=panelId;
  if(id==='belt'){open(reset,`<h2>${TR('Asteroit kuşağı')}</h2><p class="meta">${TR('Bir projeye bağlanmayan {n} oturum: tek seferlik görevler, sorular, kurulumlar',{n:AST.length})}</p>`+AST.map(a=>`<div class="ev"><time>${esc(ago(a.days))}</time><span>${who(a.who)} ${esc(a.n)}${a.who==='codex'?`<br><small class="pt">${a.ed?TR('{n} dosya',{n:a.ed})+' · ':''}${tok(a.k)} token</small>`:''}</span></div>`).join(''));return}
  if(!sel){det.classList.remove('open');return}
  const p=sel.p,mx=Math.max(1,...p.mods.map(m=>m[1]));
- open(reset,`<h2>${esc(p.name)}</h2><p class="meta" style="overflow-wrap:anywhere">${esc(p.cwd)}${p.tok?` · ${tok(p.tok)} token`:''}</p><div class="acts">${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<button class="chip" data-act="open">${TR('Klasörü aç')}</button><button class="chip" data-act="code">${TR("VS Code'da aç")}</button>`:''}<button class="chip" data-hidep="1">${TR('Haritadan gizle')}</button></div>
+ open(reset,`<h2>${esc(p.name)}</h2><p class="meta" style="overflow-wrap:anywhere">${esc(p.cwd)}${p.tok?` · ${tok(p.tok)} token`:''}</p><div class="acts">${!sampleMode&&/^[A-Za-z]:\\|^\//.test(p.cwd)?`<button class="chip" data-act="open">${TR('Klasörü aç')}</button><button class="chip" data-act="code">${TR("VS Code'da aç")}</button>`:''}${sampleMode?'':`<button class="chip" data-manual="1" aria-pressed="${p.manual}" style="${p.manual?`border-color:${CL};color:${CL}`:''}">${p.manual?TR('Claude çalışmasını bitir'):TR('Claude ile çalışıyorum')}</button>`}<button class="chip" data-hidep="1">${TR('Haritadan gizle')}</button></div>
  ${p.waiting?`<div class="alert" style="border-color:#ffd84d"><b style="color:#ffd84d">${TR('{who} cevabını bekliyor',{who:AN(p.waiting.who)})}</b><span>${esc(md(p.waiting.t))} · ${esc(ago(daysOf(p.waiting.since)))}</span></div>`:''}${p.stuck?`<div class="alert" style="border-color:#ff7d6b"><b style="color:#ff7d6b">${TR('Takılmış olabilir')}</b><span>${AN(p.stuck.who)}: ${esc(p.stuck.t)}</span></div>`:''}<div class="stats"><div class="st"><span>Claude</span><strong style="color:${CL}">${p.cl}</strong></div><div class="st"><span>${TR('Codex oturumu')}</span><strong style="color:${CX}">${p.cx}</strong></div>${p.gm?`<div class="st"><span>${TR('Gemini oturumu')}</span><strong style="color:${GM}">${p.gm}</strong></div>`:''}
  <div class="st"><span>${TR('Bugün token')}</span><strong>${tok((p.today.codex+p.today.claude+(p.today.gemini||0))/1e6)}</strong></div><div class="st"><span>${TR('Son aktivite')}</span><strong>${esc(ago(p.days))}</strong></div></div>
  <h3>${TR('Şu an çalışan ajanlar')}</h3>${p.live?`<div class="live"><span class="pulse" style="background:${AC(p.live.who)}"></span>${who(p.live.who)}<span>${esc(p.live.t)}</span></div>`:'<p class="note">'+TR('Şu an bu gezegende çalışan ajan yok.')+'</p>'}
@@ -725,6 +741,7 @@ const qb=document.getElementById('qual');const setQ=(v,save)=>{hq=v;FX.setQualit
 qb.addEventListener('click',()=>setQ(!hq,true));
 det.addEventListener('click',async e=>{const tb=e.target.closest('[data-task]');if(tb&&sel){const q=document.getElementById('taskq');const prompt=(q&&q.value||'').trim();if(!prompt){toast('codex',TR('Önce görevi yaz'),'');return}tb.disabled=true;
  try{const r=await fetch('api/task',{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({key:sel.p.id,prompt})});const tx=await r.text();if(!r.ok)throw new Error(tx);toast('codex',`Codex · ${sel.p.name}`,TR('görev gönderildi, birkaç saniye içinde gezegen canlanır'));q.value=''}catch(err){toast('codex',TR('Görev gönderilemedi'),trSrv(String(err.message||err)),true)}tb.disabled=false;return}
+ const mb=e.target.closest('[data-manual]');if(mb&&sel){mb.disabled=true;try{const r=await fetch('api/manual',{method:'POST',headers:{'X-Orrery':'1','Content-Type':'application/json'},body:JSON.stringify({key:sel.p.id,on:!sel.p.manual,t:'claude.ai'})});if(!r.ok)throw new Error(await r.text());await poll(true)}catch(err){toast('claude',TR('Açılamadı'),String(err.message||err),true)}mb.disabled=false;return}
  if(e.target.closest('[data-hidep]')&&sel){hidden.add(sel.p.name);saveHidden();select(null);layout();renderList();refit();toast('codex',sel?'':TR('Gezegen gizlendi'),TR('Soldaki listenin altındaki "Gizli projeler"den geri açabilirsin'));return}
  const sb=e.target.closest('[data-sid]');if(sb){try{await navigator.clipboard.writeText(sb.dataset.sid);toast('codex',TR('Oturum kimliği kopyalandı'),sb.dataset.sid)}catch(err){toast('codex',TR('Kopyalanamadı'),sb.dataset.sid)}return}
  const b=e.target.closest('[data-act]');if(!b||!sel)return;b.disabled=true;
@@ -772,8 +789,8 @@ document.getElementById('repbtn').addEventListener('click',async()=>{repEl.class
  repEl.querySelector('.x').onclick=()=>repEl.classList.remove('open')});
 addEventListener('keydown',e=>{if(e.key==='Escape')repEl.classList.remove('open')});
 let first=true;
-async function poll(){try{const r=await fetch('api/state',{cache:'no-store'});const st=trSrv(await r.json());apply(st);if(first){first=false;const l=document.getElementById('loading');if(l)l.remove();Object.assign(want,home())}}
- catch(e){if(!lastOk&&window.SAMPLE){sampleMode=true;apply(trSrv(window.SAMPLE));const l=document.getElementById('loading');if(l)l.remove();if(first){first=false;Object.assign(want,home())}document.getElementById('upd').textContent=TR('Örnek veri. Canlı sürüm: start.bat');return}document.getElementById('upd').textContent=TR('Sunucuya ulaşılamıyor. start.bat penceresi açık mı?')}setTimeout(poll,3000)}
+async function poll(once){try{const r=await fetch('api/state',{cache:'no-store'});const st=trSrv(await r.json());apply(st);if(first){first=false;const l=document.getElementById('loading');if(l)l.remove();Object.assign(want,home())}}
+ catch(e){if(!lastOk&&window.SAMPLE){sampleMode=true;apply(trSrv(window.SAMPLE));const l=document.getElementById('loading');if(l)l.remove();if(first){first=false;Object.assign(want,home())}document.getElementById('upd').textContent=TR('Örnek veri. Canlı sürüm: start.bat');return}document.getElementById('upd').textContent=TR('Sunucuya ulaşılamıyor. start.bat penceresi açık mı?')}if(once!==true)setTimeout(poll,3000)}
 ready=true;frame();poll();
 }
 

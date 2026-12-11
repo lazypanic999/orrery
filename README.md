@@ -36,6 +36,9 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 - **GitHub:** if the `gh` CLI is installed and signed in, open PRs and the latest CI result appear in the panel.
 - **Give Codex a task:** a prompt typed into the panel starts `codex exec --full-auto` in that project's folder. Requires the Codex CLI (`npm i -g @openai/codex`, then `codex login`). Output is written to `~/.orrery/tasks`.
 - **Gemini:** Antigravity conversations (IDE and CLI) and Gemini CLI sessions show up as a third agent in purple, with sub-agents. Antigravity does not store token counts in a readable form, so Gemini tokens only appear for Gemini CLI. File changes made during a Gemini session in that project folder are attributed to Gemini.
+- **claude.ai work:** claude.ai chats leave no files on your computer, so Orrery has two ways to show them:
+  - **Browser script (automatic):** install [Tampermonkey](https://www.tampermonkey.net/), then open http://localhost:4747/orrery.user.js (or click "Browser script for claude.ai" in the left panel). While Claude is writing in a claude.ai chat, the script tells Orrery. It sends only the chat title, its address and whether Claude is writing, and only to your own computer. Chats appear under "Open on claude.ai" in the left panel; link one to a project once and it lights that planet up from then on. Chats whose title matches one in `claude_chats.json` are linked automatically.
+  - **Manual:** in a project's panel, press "I'm working with Claude". The planet stays live with Claude until you press it again (at most 3 hours).
 - **Choose planets:** pick which projects appear on the map from the left panel.
 - **Languages:** English, Turkish, German, Spanish and French. Switch from the selector in the left panel; the choice is remembered. On first launch the browser language is used.
 
@@ -49,7 +52,7 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 | Claude Code | `~/.claude/projects/*/*.jsonl` and `*/subagents/*.jsonl` |
 | Gemini (Antigravity IDE and CLI) | `~/.gemini/antigravity/conversation_summaries.db` and `~/.gemini/antigravity-cli/conversation_summaries.db` (read-only) |
 | Gemini CLI | `~/.gemini/tmp/*/chats/session-*.json(l)` |
-| claude.ai chats | not stored locally, so they are mapped by hand in `claude_chats.json` |
+| claude.ai chats | not stored locally: the browser script, the manual button, or `claude_chats.json` |
 
 Logs are only read: nothing is modified and nothing is sent anywhere. New lines are read incrementally every few seconds. The server binds to `127.0.0.1` only, and actions that open folders or start tasks require a custom header, so other websites cannot trigger them.
 
@@ -57,6 +60,7 @@ Logs are only read: nothing is modified and nothing is sent anywhere. New lines 
 Personal settings are read from `~/.orrery/` first, then from the program folder. Start from the `*.example.json` files:
 
 - `projects.json`: maps folder names to project names. Add an entry if a project is grouped wrongly.
+- `chat_links.json`: claude.ai chats you linked to projects from the left panel (created automatically).
 - `claude_chats.json`: which project each claude.ai chat belongs to. Use `paths` to give chat-only projects a folder.
 - `zst_cache.json`: summaries of old sessions that Codex has compressed (created automatically).
 
