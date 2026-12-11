@@ -1234,7 +1234,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, body, "application/json; charset=utf-8")
         if path == "/":
             path = "/index.html"
-        types = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json"}
+        types = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png"}
         if path == "/orrery.user.js":  # Tampermonkey bu adresi açınca kurulum ekranını gösterir
             with open(os.path.join(HERE, "orrery.user.js"), "rb") as f:
                 return self._send(200, f.read().replace(b"__PORT__", str(PORT).encode()), types[".js"])

@@ -31,6 +31,8 @@ Arayüz Türkçe, İngilizce, Almanca, İspanyolca ve Fransızca. Sol paneldeki 
 - **claude.ai'daki çalışma:** claude.ai sohbetleri bilgisayarda kayıt bırakmadığı için iki yol var:
   - **Tarayıcı betiği (otomatik):** [Tampermonkey](https://www.tampermonkey.net/) kur, sonra http://localhost:4747/orrery.user.js adresini aç (ya da sol paneldeki "claude.ai için tarayıcı betiği" bağlantısına tıkla). Claude bir claude.ai sohbetinde yanıt yazarken betik bunu Orrery'ye bildirir. Sadece sohbet başlığını, adresini ve Claude'un yazıp yazmadığını, sadece kendi bilgisayarına gönderir. Sohbetler sol panelde "claude.ai'da açık" altında görünür; bir kez projeye bağladığında o gezegen her seferinde yanar. Başlığı `claude_chats.json`'daki bir sohbetle aynı olanlar kendiliğinden bağlanır.
   - **Elle:** Proje panelinde "Claude ile çalışıyorum" düğmesine bas. Gezegen sen tekrar basana kadar (en fazla 3 saat) Claude ile canlı görünür.
+- **Derin uzay:** James Webb Uzay Teleskobu'nun gerçek görüntüleri (Carina Bulutsusu'nun Kozmik Uçurumları, Güney Halka Bulutsusu, Stephan Beşlisi, SMACS 0723 derin alanı) sistemin arkasında derinlik etkisiyle duruyor; üzerine gelince adı çıkıyor. Kara delik arkasındaki her şeyi kütleçekim merceğiyle büküyor, haritadan gizlediğin projeler onun etrafında dönüyor (tıklayınca gizli liste açılıyor). Kuyruklu yıldızlar kuyrukları güneşten uzağa bakarak sistemin içinden geçiyor, asteroitler güneşten aydınlanan dönen kayalar, arka planda ara sıra kayan yıldız geçiyor.
+- **His:** Yeni olay gelen gezegen sarsılıyor, kıvılcım saçıyor ve atmosferi parlıyor; büyük anlarda ekran hafifçe titriyor; sürüklenen gezegen hızına göre esniyor; akış parçacıkları gezegene ulaşınca kıvılcım atıyor; aktif gezegenlerin gece tarafında şehir ışıkları yanıyor. Sistem "hareketi azalt" diyorsa titreme ve esneme kapanıyor.
 - **Gemini:** Antigravity konuşmaları (IDE ve CLI) `%USERPROFILE%\.gemini\antigravity\conversation_summaries.db` ve `antigravity-cli` altındaki aynı dosyadan, Gemini CLI oturumları `%USERPROFILE%\.gemini\tmp\*\chats` altından salt okunur. Antigravity token sayısını okunabilir biçimde tutmadığı için Gemini tokenleri sadece Gemini CLI'da görünür.
 - **claude.ai sohbetleri:** bu loglara erişilemediği için `claude_chats.json` içinde elle eşlendi.
 
@@ -63,3 +65,7 @@ Loglar sadece okunur, hiçbir şey değiştirilmez ve hiçbir yere gönderilmez.
 
 ## Demo videosundaki sesler
 Hepsi CC0: efektler [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit), müzik John Bartmann, "Galaxies on Fire".
+
+
+## Görsel kaynakları
+Uzay görüntüleri: NASA, ESA, CSA, STScI (`assets/space/CREDITS.md`).

@@ -39,6 +39,8 @@ On Windows you can double-click `start.bat` instead. The map stays live as long 
 - **claude.ai work:** claude.ai chats leave no files on your computer, so Orrery has two ways to show them:
   - **Browser script (automatic):** install [Tampermonkey](https://www.tampermonkey.net/), then open http://localhost:4747/orrery.user.js (or click "Browser script for claude.ai" in the left panel). While Claude is writing in a claude.ai chat, the script tells Orrery. It sends only the chat title, its address and whether Claude is writing, and only to your own computer. Chats appear under "Open on claude.ai" in the left panel; link one to a project once and it lights that planet up from then on. Chats whose title matches one in `claude_chats.json` are linked automatically.
   - **Manual:** in a project's panel, press "I'm working with Claude". The planet stays live with Claude until you press it again (at most 3 hours).
+- **Deep space:** real James Webb Space Telescope images (Carina Nebula's Cosmic Cliffs, the Southern Ring Nebula, Stephan's Quintet and the SMACS 0723 deep field) sit far behind the system with parallax; hover one for its name. A black hole bends everything behind it with gravitational lensing, and the projects you hide from the map orbit it (click it to open the hidden list). Comets fall through the system with tails pointing away from the sun, asteroids are lit, tumbling rocks, and shooting stars cross the background now and then.
+- **Feel:** new events hit their planet (it squashes, sparks fly, its atmosphere flares), the screen shakes softly on big moments, dragged planets stretch with their speed, flow particles spark when they arrive, and active planets light up cities on their night side. Shake and stretch turn off when your system asks for reduced motion.
 - **Choose planets:** pick which projects appear on the map from the left panel.
 - **Languages:** English, Turkish, German, Spanish and French. Switch from the selector in the left panel; the choice is remembered. On first launch the browser language is used.
 
@@ -71,6 +73,9 @@ These files are in `.gitignore`. Rendering uses WebGL (`fx.js`, with three.js in
 - `otomatik_baslat_kapat.bat`: turns autostart off.
 - `durdur.bat`: stops the background Orrery.
 - `start.bat`: if Orrery is already running, it only opens the browser.
+
+## Credits
+Space images: NASA, ESA, CSA, STScI (see `assets/space/CREDITS.md`).
 
 ## Demo video sounds
 All CC0: sound effects from [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit), music "Galaxies on Fire" by John Bartmann.

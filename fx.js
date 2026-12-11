@@ -145,12 +145,43 @@ void main(){vec2 d=gl_PointCoord-.5;float r2=dot(d,d)*4.;if(r2>1.)discard;
  vec2 q=gl_PointCoord*2.6+vS*17.+vec2(uT*.002,-uT*.0015);float n=vn(q)*.55+vn(q*2.1+3.)*.3+vn(q*4.3+7.)*.15;
  float a=exp(-r2*2.6)*(1.-r2)*smoothstep(.25,.75,n+.18*(1.-r2));gl_FragColor=vec4(vC.rgb*a*vC.a,1.);}`;
 
-const POST_FS = /* glsl */`uniform sampler2D tDiffuse;uniform float uT,uKick;uniform vec2 uRes;varying vec2 vUv;
+const POST_FS = /* glsl */`uniform sampler2D tDiffuse;uniform float uT,uKick;uniform vec2 uRes;uniform vec3 uBH;varying vec2 vUv;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec2 c=vUv-.5;float d=dot(c,c);vec2 off=c*(d*.012+uKick*.006);
- vec3 col=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
+void main(){vec2 uv=vUv;float hor=1.,ring=0.;
+ if(uBH.z>0.){float asp=uRes.x/uRes.y;vec2 dd=(vUv-uBH.xy)*vec2(asp,1.);float r=max(length(dd),1e-5),rh=uBH.z,E=rh*1.9,fall=smoothstep(rh*14.,rh*5.,r);
+  uv=uBH.xy+dd*(1.-fall*E*E/(r*r))/vec2(asp,1.);hor=smoothstep(rh*.96,rh*1.06,r);ring=exp(-pow((r-rh*1.32)/(rh*.07),2.));}
+ vec2 c=uv-.5;float d=dot(c,c);vec2 off=c*(d*.012+uKick*.006);
+ vec3 col=vec3(texture2D(tDiffuse,uv+off).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-off).b)*hor+vec3(1.,.82,.6)*ring*.55;c=vUv-.5;d=dot(c,c);
  col*=(1.-smoothstep(.12,.62,d)*(.55-uKick*.2))*(1.+uKick*.12);col+=(h(vUv*uRes+fract(uT*.013)*91.)-.5)*.018;
  gl_FragColor=vec4(col,1.);}`;
+
+
+// real telescope images placed far away (additive, soft edges)
+const DECO_FS = /* glsl */`uniform sampler2D uTex;uniform float uA,uShape;varying vec2 vUv;
+void main(){vec2 c=vUv*2.-1.;float m=uShape<.5?smoothstep(1.,.45,length(c)):smoothstep(1.,.62,max(abs(c.x),abs(c.y)))*smoothstep(1.,.2,length(c*vec2(.8,1.)));
+ vec3 t=texture2D(uTex,vUv).rgb;t=pow(t,vec3(1.18));gl_FragColor=vec4(t*m*uA,1.);}`;
+// accretion disk around the black hole (lensing itself happens in the post pass)
+const BHD_FS = /* glsl */`uniform float uT,uA;varying vec2 vUv;${NOISE}
+void main(){vec2 p=(vUv*2.-1.)*vec2(1.,3.1);float r=length(p),a=atan(p.y,p.x);
+ float inner=.2,outer=1.;if(r<inner*.8||r>outer){gl_FragColor=vec4(0.);return;}
+ float x=(r-inner)/(outer-inner);float sw=a+uT*.02/(r*r+.05);
+ float streak=fbm3(vec3(cos(sw)*3.,sin(sw)*3.,r*9.))*.5+.5;float band=pow(streak,2.2)*1.6+.25;
+ float prof=smoothstep(0.,.07,x)*pow(1.-x,1.6);float dop=1.+.75*cos(a-.35);
+ vec3 hot=vec3(1.,.93,.82),warm=vec3(1.,.55,.18),cold=vec3(.7,.25,.08);vec3 col=mix(hot,warm,smoothstep(0.,.35,x));col=mix(col,cold,smoothstep(.35,1.,x));
+ gl_FragColor=vec4(col*prof*band*dop*uA*1.35,1.);}`;
+// tumbling rocks lit by the sun
+const ROCK_VS = /* glsl */`attribute float size;attribute vec4 rgba;attribute float seed;uniform float uScale;varying vec4 vC;varying float vS;varying vec2 vL;
+void main(){vC=rgba;vS=seed;vL=normalize(vec2(-position.x,position.y)+1e-4);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=max(2.,size*uScale);}`;
+const ROCK_FS = /* glsl */`uniform float uT;varying vec4 vC;varying float vS;varying vec2 vL;
+float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}
+void main(){vec2 d=gl_PointCoord-.5;float ang=uT*.004*(fract(vS*7.3)-.5)*2.+vS*6.283;float c=cos(ang),s=sin(ang);vec2 q=vec2(c*d.x-s*d.y,s*d.x+c*d.y);
+ float th=atan(q.y,q.x),rr=length(q);float R=.34+.05*sin(th*2.+vS*9.)+.04*sin(th*3.+vS*17.)+.025*sin(th*5.+vS*3.);
+ if(rr>R)discard;float z=sqrt(max(0.,1.-(rr/R)*(rr/R)));vec3 n=normalize(vec3(q/R,z));
+ vec2 tp=q*9.+vS*31.;float bump=vn(tp)*.6+vn(tp*2.3)*.4;n=normalize(n+vec3(vn(tp+1.7)-.5,vn(tp+5.1)-.5,0.)*.8);
+ float crater=smoothstep(.55,.75,vn(q*5.+vS*11.));vec2 Ls=vec2(vL.x*c+vL.y*s,-vL.x*s+vL.y*c);vec3 L=normalize(vec3(Ls.x,-Ls.y,.45));
+ float lit=max(dot(n,L),0.);vec3 base=mix(vec3(.42,.38,.34),vec3(.62,.56,.48),bump)*(1.-crater*.35);
+ vec3 col=base*(.06+1.05*lit)*vC.rgb;float edge=smoothstep(R,R-.04,rr);gl_FragColor=vec4(col*edge*vC.a,edge*vC.a);}`;
 
 const rgbCache = new Map();
 function rgb(hex){let c=rgbCache.get(hex);if(!c){c=new THREE.Color(hex);rgbCache.set(hex,c)}return c}
@@ -189,7 +220,12 @@ export function createFX(canvas){
  lg.setAttribute('position',new THREE.BufferAttribute(lpos,3).setUsage(THREE.DynamicDrawUsage));lg.setAttribute('color',new THREE.BufferAttribute(lcol,3).setUsage(THREE.DynamicDrawUsage));
  const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,...add}));lines.frustumCulled=false;lines.renderOrder=5;scene.add(lines);let ln=0;
 
- const planets=new Map(),beams=new Map();
+ const planets=new Map(),beams=new Map(),decos=new Map(),texL=new THREE.TextureLoader();
+ const bhDisk=new THREE.Mesh(quad,new THREE.ShaderMaterial({uniforms:{uT:{value:0},uA:{value:1}},vertexShader:QUAD_VS,fragmentShader:BHD_FS,...add}));bhDisk.renderOrder=-4;bhDisk.visible=false;scene.add(bhDisk);let bhOn=false;const bhW=new THREE.Vector3();
+ const rcap=900,rgg=new THREE.BufferGeometry(),rpos=new Float32Array(rcap*3),rsize=new Float32Array(rcap),rcol=new Float32Array(rcap*4),rseed=new Float32Array(rcap);
+ rgg.setAttribute('position',new THREE.BufferAttribute(rpos,3).setUsage(THREE.DynamicDrawUsage));rgg.setAttribute('size',new THREE.BufferAttribute(rsize,1).setUsage(THREE.DynamicDrawUsage));
+ rgg.setAttribute('rgba',new THREE.BufferAttribute(rcol,4).setUsage(THREE.DynamicDrawUsage));rgg.setAttribute('seed',new THREE.BufferAttribute(rseed,1).setUsage(THREE.DynamicDrawUsage));
+ const rockU={uScale:{value:1},uT:{value:0}};const rocksM=new THREE.Points(rgg,new THREE.ShaderMaterial({uniforms:rockU,vertexShader:ROCK_VS,fragmentShader:ROCK_FS,transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor}));rocksM.frustumCulled=false;rocksM.renderOrder=2;scene.add(rocksM);let rn=0;
  const planetMat=()=>new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Color()},uAtm:{value:new THREE.Color()},uL:{value:new THREE.Vector3()},uType:{value:0},uRot:{value:0},uTilt:{value:0},uSeed:{value:0},uDim:{value:1},uFresh:{value:1},uT:{value:0},uCity:{value:0},uHit:{value:0},uGlow:{value:0},uHitC:{value:new THREE.Color()}},
   vertexShader:QUAD_VS,fragmentShader:PLANET_FS,transparent:true,depthTest:false,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor});
  const BN=28;
@@ -200,7 +236,7 @@ export function createFX(canvas){
 
  const composer=new EffectComposer(R);composer.addPass(new RenderPass(scene,cam));
  const bloomP=new UnrealBloomPass(new THREE.Vector2(256,256),.75,.55,.62);composer.addPass(bloomP);
- const post=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0},uKick:{value:0},uRes:{value:new THREE.Vector2()}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:POST_FS});
+ const post=new ShaderPass({uniforms:{tDiffuse:{value:null},uT:{value:0},uKick:{value:0},uRes:{value:new THREE.Vector2()},uBH:{value:new THREE.Vector3()}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:POST_FS});
  composer.addPass(post);composer.addPass(new OutputPass());
 
  let W=1,H=1,S=1,T=0,HQ=true,DPR=1;
@@ -209,7 +245,7 @@ export function createFX(canvas){
   setQuality(hq){HQ=hq;bloomP.enabled=hq;this.resize(W,H,DPR)},
   begin(view,dpr,t){S=view.s;T=t;const hw=W/2/S,hh=H/2/S;cam.left=view.x-hw;cam.right=view.x+hw;cam.top=-view.y+hh;cam.bottom=-view.y-hh;cam.updateProjectionMatrix();
    const pr=HQ?dpr:Math.min(1,dpr);bgU.uOff.value.set(view.x*S*pr,-view.y*S*pr);bgU.uT.value=t;sunU.uT.value=t;post.uniforms.uT.value=t;
-   for(const p of P){p.n=0;p.m.material.uniforms.uScale.value=S*pr}ln=0;gn=0;gasU.uScale.value=S*pr;gasU.uT.value=t;
+   for(const p of P){p.n=0;p.m.material.uniforms.uScale.value=S*pr}ln=0;gn=0;rn=0;rockU.uScale.value=S*pr;rockU.uT.value=t;gasU.uScale.value=S*pr;gasU.uT.value=t;bhOn=false;for(const m of decos.values())m.visible=false;
    for(const m of planets.values())m.visible=false;for(const m of beams.values())m.visible=false},
   pt(x,y,size,hex,a,layer){const p=P[layer];if(p.n>=p.cap||a<=.003)return;const i=p.n++,c=rgb(hex);p.pos[i*3]=x;p.pos[i*3+1]=-y;p.pos[i*3+2]=0;p.size[i]=size;p.col.set([c.r,c.g,c.b,a],i*4)},
   gas(x,y,size,r,g,b,a,seed){if(gn>=gcap||a<=.002)return;const i=gn++;gpos[i*3]=x;gpos[i*3+1]=-y;gpos[i*3+2]=0;gsize[i]=size;gcol[i*4]=r;gcol[i*4+1]=g;gcol[i*4+2]=b;gcol[i*4+3]=a;gseed[i]=seed},
@@ -226,8 +262,14 @@ export function createFX(canvas){
    m.geometry.attributes.position.needsUpdate=true;const u=m.material.uniforms;u.uCol.value.copy(rgb(hex));u.uA.value=a;u.uLive.value=live;u.uPulse.value=pulse;u.uT.value=T;u.uSeed.value=seed},
   drop(id){for(const map of [planets,beams]){const m=map.get(id);if(m){scene.remove(m);m.geometry!==quad&&m.geometry.dispose();m.material.dispose();map.delete(id)}}},
   kick(k){post.uniforms.uKick.value=k},
+  deco(id,url,x,y,w,h,a,shape){let m=decos.get(id);if(!m){const tx=texL.load(url);tx.colorSpace=THREE.SRGBColorSpace;m=new THREE.Mesh(quad,new THREE.ShaderMaterial({uniforms:{uTex:{value:tx},uA:{value:0},uShape:{value:shape||0}},vertexShader:QUAD_VS,fragmentShader:DECO_FS,...add}));m.renderOrder=-6;decos.set(id,m);scene.add(m)}
+   m.visible=a>.003;m.position.set(x,-y,0);m.scale.set(w,h,1);m.material.uniforms.uA.value=a},
+  blackhole(x,y,rh,a,tilt){bhOn=a>.01;bhW.set(x,-y,rh);bhDisk.visible=bhOn;bhDisk.position.set(x,-y,0);bhDisk.scale.set(rh*10.5,rh*10.5,1);bhDisk.rotation.z=tilt||0;bhDisk.material.uniforms.uA.value=a;bhDisk.material.uniforms.uT.value=T},
+  rock(x,y,size,seed,hex,a){if(rn>=rcap||a<=.003)return;const i=rn++,c=rgb(hex);rpos[i*3]=x;rpos[i*3+1]=-y;rpos[i*3+2]=0;rsize[i]=size;rcol[i*4]=c.r;rcol[i*4+1]=c.g;rcol[i*4+2]=c.b;rcol[i*4+3]=a;rseed[i]=seed},
   sunState(act,pulse,hex){sunU.uAct.value=act;sunU.uPulse.value=pulse;if(hex)sunU.uPC.value.copy(rgb(hex))},
   render(){for(const p of P){p.g.setDrawRange(0,p.n);for(const k of ['position','size','rgba'])p.g.attributes[k].needsUpdate=true}
+   rgg.setDrawRange(0,rn);for(const k of ['position','size','rgba','seed'])rgg.attributes[k].needsUpdate=true;
+   if(bhOn){const sx=(bhW.x-cam.left)/(cam.right-cam.left),sy=(bhW.y-cam.bottom)/(cam.top-cam.bottom);post.uniforms.uBH.value.set(sx,sy,bhW.z/(cam.top-cam.bottom))}else post.uniforms.uBH.value.set(0,0,0);
    gg.setDrawRange(0,gn);for(const k of ['position','size','rgba','seed'])gg.attributes[k].needsUpdate=true;
    lg.setDrawRange(0,ln*2);lg.attributes.position.needsUpdate=true;lg.attributes.color.needsUpdate=true;composer.render()}
  };
